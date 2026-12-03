@@ -2,6 +2,7 @@ import { Hono, type Context } from 'hono';
 import { getCookie, setCookie, deleteCookie } from 'hono/cookie';
 import type { DB } from './db.ts';
 import type { Storage } from './storage.ts';
+import { pcloudAuthorizeUrl, pcloudConnect, pcloudConnected, pcloudDisconnect, type PCloudConfig } from './storage-pcloud.ts';
 import { hashPassword, verifyPassword, signToken, verifyToken } from './auth.ts';
 import { buildCtx, kinship } from '../shared/kinship.ts';
 import { nextSolarOfLunar, lunarToSolar, startOfDay } from '../shared/lunar.ts';
@@ -16,6 +17,8 @@ import { FILE_HEADERS, SAFE_MIME, allowed, clearLimit, clientIp, fingerprint, hi
 /** storage: nơi lưu file mới. readers: các storage khác để đọc file cũ (ví dụ ảnh còn trên Drive sau khi chuyển sang NAS). */
 export type Deps = {
   db: DB; storage: Storage; secret: string; readers?: Record<string, Storage>;
+  /** Có khi đã khai PCLOUD_CLIENT_ID và PCLOUD_CLIENT_SECRET. Token lấy qua nút Kết nối ở trang quản trị. */
+  pcloud?: PCloudConfig;
   /** Chỉ có khi chạy trên Cloudflare Workers. token rỗng: chưa khai API token. */
   cloudflare?: CloudflareConfig;
 };
@@ -342,7 +345,7 @@ export function createApp(resolveDeps: (c: C) => Deps | Promise<Deps>) {
     const isMemberPhoto = await db(c).first('SELECT 1 FROM members WHERE photo_file_id = ? LIMIT 1', [f.id]);
     if (isMemberPhoto && !(await canView(c))) throw new HttpError(401, 'Cần mã bảo mật.');
     const deps = c.get('deps');
-    const store = f.storage === deps.storage.kind ? deps.storage : deps.readers?.[f.storage];
+    const store = deps.readers?.[f.storage] ?? (f.storage === deps.storage.kind ? deps.storage : undefined);
     if (!store) throw new HttpError(404, `File nằm ở storage "${f.storage}" nhưng storage này chưa được cấu hình.`);
     // File không bao giờ đổi nội dung (mỗi lần tải lên là một id mới), nên giữ bản sao ở cache của Cloudflare
     // để lần sau khỏi gọi sang Google Drive. Quyền xem đã được kiểm tra ở trên, trước khi đọc cache.
@@ -825,7 +828,7 @@ export function createApp(resolveDeps: (c: C) => Deps | Promise<Deps>) {
     const mime = sniffUpload(bytes);
     if (!mime) throw bad('Chỉ nhận ảnh (JPG, PNG, WebP, GIF, AVIF, SVG) hoặc file PDF.');
     const name = file.name.replace(/[\\/\u0000-\u001f]/g, '').replace(/\.{2,}/g, '.').replace(/^\.+/, '').slice(0, 120) || 'file';
-    const storage = c.get('deps').storage;
+    const storage = await writeStore(c);
     const remote = await storage.put(name, mime, bytes);
     const r = await db(c).run('INSERT INTO files (storage, remote_id, name, mime, size) VALUES (?, ?, ?, ?, ?)', [
       storage.kind, remote, name, mime, file.size,
@@ -848,18 +851,128 @@ export function createApp(resolveDeps: (c: C) => Deps | Promise<Deps>) {
     const mime = sniffUpload(bytes);
     if (!mime?.startsWith('image/')) throw bad('Địa chỉ này không phải ảnh.');
     const name = `${u.pathname.split('/').pop() || 'anh'}.${mime.split('/')[1].replace('jpeg', 'jpg').replace('svg+xml', 'svg')}`;
-    const storage = c.get('deps').storage;
+    const storage = await writeStore(c);
     const remote = await storage.put(name, mime, bytes);
     const r = await db(c).run('INSERT INTO files (storage, remote_id, name, mime, size) VALUES (?, ?, ?, ?, ?)', [storage.kind, remote, name, mime, bytes.byteLength]);
     return c.json({ id: r.lastId, name, size: bytes.byteLength });
   });
 
-  app.get('/admin/storage/check', async (c) => {
+  // ===== Nơi lưu file =====
+  const randomToken = () => [...crypto.getRandomValues(new Uint8Array(24))].map((b) => b.toString(16).padStart(2, '0')).join('');
+  /** Ghi một dòng nhật ký cho các thao tác không đi qua cơ chế ghi tự động (GET chuyển hướng, thao tác theo lô). */
+  async function log(c: any, verb: string, what: string, _id: null, detail: string) {
     try {
-      return c.json({ ok: true, message: await c.get('deps').storage.check() });
+      const id = c.get('adminId');
+      const who = await db(c).first<any>('SELECT display_name, username FROM admins WHERE id = ?', [id]);
+      const text = `${verb.charAt(0).toUpperCase()}${verb.slice(1)} ${what}${detail ? ': ' + detail : ''}`;
+      await db(c).run('INSERT INTO audit_logs (admin_id, admin_name, action) VALUES (?, ?, ?)', [id, who?.display_name || who?.username || '', text]);
+    } catch { /* lỗi ghi nhật ký không làm hỏng thao tác chính */ }
+  }
+  // Mỗi file nhớ nó nằm ở storage nào (cột files.storage), nên hai nơi lưu chạy song song được:
+  // file mới ghi vào nơi đang chọn (settings.storage_active), file cũ vẫn đọc từ nơi cũ cho tới khi chuyển.
+  const stores = (c: any): Record<string, Storage> => {
+    const d = c.get('deps') as Deps;
+    return { ...(d.storage.kind !== 'none' ? { [d.storage.kind]: d.storage } : {}), ...d.readers };
+  };
+  async function writeStore(c: any): Promise<Storage> {
+    const d = c.get('deps') as Deps;
+    const want = (await db(c).first<{ value: string }>("SELECT value FROM settings WHERE key = 'storage_active'"))?.value;
+    return (want && stores(c)[want]) || d.storage;
+  }
+  const storageState = async (c: any) => {
+    const d = c.get('deps') as Deps;
+    const counts = await db(c).all<{ storage: string; n: number; bytes: number }>('SELECT storage, COUNT(*) AS n, COALESCE(SUM(size), 0) AS bytes FROM files GROUP BY storage');
+    return {
+      active: (await writeStore(c)).kind,
+      available: Object.keys(stores(c)),
+      counts,
+      pcloud: { configured: !!d.pcloud, connected: !!d.pcloud && (await pcloudConnected(db(c))) },
+    };
+  };
+  app.get('/admin/storage', async (c) => c.json(await storageState(c)));
+
+  app.get('/admin/storage/check', async (c) => {
+    const kind = c.req.query('kind');
+    try {
+      const store = kind ? stores(c)[kind] : await writeStore(c);
+      if (!store) throw new Error('Nơi lưu này chưa được cấu hình.');
+      return c.json({ ok: true, message: await store.check() });
     } catch (e: any) {
       return c.json({ ok: false, message: e.message });
     }
+  });
+
+  app.put('/admin/storage/active', async (c) => {
+    const { kind } = await c.req.json<{ kind?: string }>();
+    const store = kind ? stores(c)[kind] : undefined;
+    if (!store) throw bad('Nơi lưu này chưa được cấu hình.');
+    // Thử kết nối trước khi chuyển, để không rơi vào cảnh chọn xong thì không tải ảnh lên được
+    try { await store.check(); } catch (e: any) { throw bad(`Chưa chuyển được: ${e.message}`); }
+    await db(c).run("INSERT OR REPLACE INTO settings (key, value) VALUES ('storage_active', ?)", [store.kind]);
+    await log(c, 'đổi', 'nơi lưu file', null, store.kind);
+    return c.json(await storageState(c));
+  });
+
+  // Chép file từ các nơi lưu khác sang nơi đang chọn, mỗi lần một lô nhỏ để không vượt giới hạn thời gian của Workers.
+  // File gốc được giữ nguyên ở nơi cũ làm bản sao; chỉ đổi con trỏ trong bảng files.
+  app.post('/admin/storage/migrate', async (c) => {
+    const target = await writeStore(c);
+    const all = stores(c);
+    // skip: các file đã lỗi ở lô trước, bỏ qua để lô sau không kẹt lại ở chúng
+    const skip = (c.req.query('skip') ?? '').split(',').map(Number).filter((n) => Number.isInteger(n) && n > 0).slice(0, 200);
+    const rows = await db(c).all<{ id: number; storage: string; remote_id: string; name: string; mime: string }>(
+      `SELECT id, storage, remote_id, name, mime FROM files WHERE storage <> ?${skip.length ? ` AND id NOT IN (${skip.join(',')})` : ''} ORDER BY id LIMIT 4`, [target.kind]);
+    let moved = 0;
+    const errors: { id: number; name: string; message: string }[] = [];
+    for (const f of rows) {
+      try {
+        const src = all[f.storage];
+        if (!src) throw new Error(`Nơi lưu "${f.storage}" chưa được cấu hình.`);
+        const obj = await src.get(f.remote_id);
+        if (!obj) throw new Error('File không còn ở nơi lưu cũ.');
+        const bytes = obj.body instanceof Uint8Array ? obj.body : new Uint8Array(await new Response(obj.body).arrayBuffer());
+        const remote = await target.put(f.name, f.mime, bytes);
+        await db(c).run('UPDATE files SET storage = ?, remote_id = ? WHERE id = ? AND storage = ?', [target.kind, remote, f.id, f.storage]);
+        moved++;
+      } catch (e: any) {
+        errors.push({ id: f.id, name: f.name, message: e.message });
+      }
+    }
+    const left = await db(c).first<{ n: number }>('SELECT COUNT(*) AS n FROM files WHERE storage <> ?', [target.kind]);
+    if (moved) await log(c, 'chuyển', 'file sang ' + target.kind, null, `${moved} file`);
+    return c.json({ moved, errors, remaining: left?.n ?? 0, target: target.kind });
+  });
+
+  // Kết nối pCloud: chuyển sang trang xin quyền của pCloud, pCloud gọi lại callback kèm mã.
+  app.get('/admin/storage/pcloud/connect', async (c) => {
+    const cfg = (c.get('deps') as Deps).pcloud;
+    if (!cfg) throw bad('Chưa khai PCLOUD_CLIENT_ID và PCLOUD_CLIENT_SECRET cho máy chủ.');
+    const state = randomToken();
+    await db(c).run("INSERT OR REPLACE INTO settings (key, value) VALUES ('pcloud_oauth_state', ?)", [`${state}.${Date.now()}`]);
+    return c.redirect(pcloudAuthorizeUrl(cfg, new URL('/api/admin/storage/pcloud/callback', c.req.url).toString(), state));
+  });
+  app.get('/admin/storage/pcloud/callback', async (c) => {
+    const back = (q: string) => c.redirect(`/admin/settings?tab=security&pcloud=${q}`);
+    const cfg = (c.get('deps') as Deps).pcloud;
+    const saved = (await db(c).first<{ value: string }>("SELECT value FROM settings WHERE key = 'pcloud_oauth_state'"))?.value ?? '';
+    await db(c).run("DELETE FROM settings WHERE key = 'pcloud_oauth_state'");
+    const [state, at] = saved.split('.');
+    const code = c.req.query('code');
+    // state dùng một lần, hết hạn sau 10 phút: chặn việc người khác dẫn quản trị viên vào đường dẫn callback có mã của họ
+    if (!cfg || !code || !state || c.req.query('state') !== state || Date.now() - Number(at) > 600_000) return back('loi');
+    try {
+      await pcloudConnect(cfg, db(c), code, c.req.query('hostname'));
+    } catch {
+      return back('loi');
+    }
+    await log(c, 'kết nối', 'pCloud', null, '');
+    return back('ok');
+  });
+  app.delete('/admin/storage/pcloud', async (c) => {
+    if ((await writeStore(c)).kind === 'pcloud') throw bad('pCloud đang là nơi lưu file. Chuyển sang nơi khác trước khi ngắt kết nối.');
+    await pcloudDisconnect(db(c));
+    await log(c, 'ngắt kết nối', 'pCloud', null, '');
+    return c.json(await storageState(c));
   });
 
   // Categories
@@ -1036,7 +1149,8 @@ export function createApp(resolveDeps: (c: C) => Deps | Promise<Deps>) {
   // Settings
   app.get('/admin/settings', async (c) => {
     const s = await settingsMap(c);
-    const { viewer_passcode_hash, ...rest } = s;
+    // Không gửi về trình duyệt: mã băm của mã xem và token kết nối nơi lưu file
+    const { viewer_passcode_hash, pcloud_token, pcloud_oauth_state, ...rest } = s;
     return c.json({ ...rest, has_passcode: !!viewer_passcode_hash });
   });
   app.put('/admin/settings', async (c) => {

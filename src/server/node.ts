@@ -9,6 +9,7 @@ import { createApp } from './app.ts';
 import { openNodeDb } from './db-node.ts';
 import { googleDriveStorage, noStorage, type Storage } from './storage.ts';
 import { localStorage } from './storage-local.ts';
+import { pcloudStorage } from './storage-pcloud.ts';
 import { SITE_HEADERS } from '../shared/headers.ts';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '../..');
@@ -36,11 +37,15 @@ if (env.GDRIVE_REFRESH_TOKEN)
     },
     db,
   );
+const pcloud = env.PCLOUD_CLIENT_ID && env.PCLOUD_CLIENT_SECRET
+  ? { clientId: env.PCLOUD_CLIENT_ID, clientSecret: env.PCLOUD_CLIENT_SECRET, apiBase: env.PCLOUD_API_BASE }
+  : undefined;
+if (pcloud) readers.pcloud = pcloudStorage(pcloud, db);
 const kind = env.STORAGE ?? (readers.gdrive ? 'gdrive' : 'local');
 const storage: Storage = readers[kind] ?? noStorage();
 console.log(`[storage] ghi vào: ${storage.kind}; đọc được: ${Object.keys(readers).join(', ')}`);
 
-const api = createApp(() => ({ db, storage, secret, readers }));
+const api = createApp(() => ({ db, storage, secret, readers, pcloud }));
 const app = new Hono();
 app.route('/', api);
 

@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import {
   AtSign, BookOpenText, Check, CircleUser, Eye, HardDrive, Image as ImageIcon, KeyRound, Landmark, LayoutTemplate, Lock, MapPin, MessageSquareText,
@@ -6,7 +6,7 @@ import {
 } from 'lucide-react';
 import { api, useApi } from '../lib/api.ts';
 import { TEMPLATES, parsePeople, templateOf, type ContactPerson, type TemplateId } from '../../shared/site.ts';
-import { Badge, Button, ErrorState, Field, Input, Loading, PageHeader, PasswordInput, StrengthMeter, Switch, Textarea, buttonClass, cx, generatePassword, useToast } from '../components/ui.tsx';
+import { Badge, Button, ErrorState, Field, Input, Loading, PageHeader, PasswordInput, Skeleton, StrengthMeter, Switch, Textarea, buttonClass, cx, generatePassword, useToast } from '../components/ui.tsx';
 import { defaultPrivacy } from '../../shared/privacy.ts';
 import { cleanMapInput, mapEmbedUrl } from '../../shared/map.ts';
 import { MapView } from '../components/MapEmbed.tsx';
@@ -406,13 +406,137 @@ function PasscodeSection({ hasPasscode, onSave }: { hasPasscode: boolean; onSave
   );
 }
 
+type StorageState = {
+  active: string; available: string[];
+  counts: { storage: string; n: number; bytes: number }[];
+  pcloud: { configured: boolean; connected: boolean };
+};
+const STORE_NAME: Record<string, string> = { gdrive: 'Google Drive', pcloud: 'pCloud', local: 'Thư mục trên máy chủ' };
+const mb = (n: number) => (n >= 1024 ** 3 ? `${(n / 1024 ** 3).toFixed(1)} GB` : `${(n / 1024 ** 2).toFixed(1)} MB`);
+
+/** Nơi lưu file: xem trạng thái từng nơi, kết nối pCloud, chọn nơi ghi file mới và chuyển file cũ sang. */
 function StorageSection() {
-  const [res, setRes] = useState<{ ok: boolean; message: string } | null>(null);
-  const [busy, setBusy] = useState(false);
+  const st = useApi<StorageState>('/admin/storage');
+  const toast = useToast();
+  const [params, setParams] = useSearchParams();
+  const [checks, setChecks] = useState<Record<string, { ok: boolean; message: string } | 'busy'>>({});
+  const [busy, setBusy] = useState('');
+  const [move, setMove] = useState<{ done: number; total: number; errors: { id: number; name: string; message: string }[]; running: boolean } | null>(null);
+  const stop = useRef(false);
+
+  // Quay về từ trang xin quyền của pCloud
+  useEffect(() => {
+    const r = params.get('pcloud');
+    if (!r) return;
+    toast(r === 'ok' ? 'Đã kết nối pCloud.' : 'Chưa kết nối được pCloud. Hãy thử lại.', r === 'ok' ? 'success' : 'error');
+    params.delete('pcloud');
+    setParams(params, { replace: true });
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  if (st.loading && !st.data) return <Section title="Lưu trữ file" icon={<HardDrive />}><Skeleton className="h-24" /></Section>;
+  if (!st.data) return <Section title="Lưu trữ file" icon={<HardDrive />}><p className="text-danger text-sm">{st.error ? String((st.error as any).message ?? st.error) : 'Không tải được trạng thái lưu trữ.'}</p></Section>;
+  const d = st.data;
+  const count = (k: string) => d.counts.find((x) => x.storage === k);
+  const kinds = [...new Set([...d.available, ...d.counts.map((x) => x.storage), 'pcloud'])];
+  const pending = d.counts.filter((x) => x.storage !== d.active).reduce((a, x) => a + x.n, 0);
+  const callback = `${location.origin}/api/admin/storage/pcloud/callback`;
+
+  const check = async (k: string) => {
+    setChecks((c) => ({ ...c, [k]: 'busy' }));
+    const r = await api.get<{ ok: boolean; message: string }>(`/admin/storage/check?kind=${k}`).catch((e) => ({ ok: false, message: e.message }));
+    setChecks((c) => ({ ...c, [k]: r }));
+  };
+  const act = async (key: string, fn: () => Promise<unknown>, done: string) => {
+    setBusy(key);
+    try { await fn(); toast(done); st.reload(); } catch (e: any) { toast(e.message, 'error'); } finally { setBusy(''); }
+  };
+  const migrate = async () => {
+    stop.current = false;
+    const total = pending;
+    const errors: { id: number; name: string; message: string }[] = [];
+    let done = 0;
+    setMove({ done, total, errors, running: true });
+    try {
+      while (!stop.current) {
+        const r = await api.post<{ moved: number; remaining: number; errors: typeof errors }>(`/admin/storage/migrate?skip=${errors.map((e) => e.id).join(',')}`, {});
+        done += r.moved;
+        errors.push(...r.errors);
+        setMove({ done, total, errors: [...errors], running: true });
+        if (r.remaining - errors.length <= 0 || (!r.moved && !r.errors.length)) break;
+      }
+    } catch (e: any) {
+      toast(e.message, 'error');
+    }
+    setMove({ done, total, errors: [...errors], running: false });
+    st.reload();
+  };
+
   return (
-    <Section title="Lưu trữ file" icon={<HardDrive />} hint="Ảnh và tài liệu được lưu ở Google Drive hoặc thư mục NAS, cấu hình qua biến môi trường (xem README).">
-      <Button loading={busy} icon={<RefreshCw aria-hidden />} onClick={async () => { setBusy(true); setRes(await api.get('/admin/storage/check')); setBusy(false); }}>Kiểm tra kết nối</Button>
-      {res && <p role="status" className={`mt-3 text-sm ${res.ok ? 'text-success' : 'text-danger'}`}>{res.message}</p>}
+    <Section title="Lưu trữ file" icon={<HardDrive />}
+      hint="Ảnh và tài liệu tải lên được ghi vào nơi đang dùng. File cũ ở nơi khác vẫn hiện bình thường cho tới khi bạn chuyển sang.">
+      <ul className="grid gap-3">
+        {kinds.map((k) => {
+          const ready = d.available.includes(k) && (k !== 'pcloud' || d.pcloud.connected);
+          const c = count(k);
+          const res = checks[k];
+          return (
+            <li key={k} className={cx('rounded-lg border p-4', d.active === k ? 'border-accent bg-accent-soft/40' : 'border-line')}>
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+                <p className="font-semibold text-ink">{STORE_NAME[k] ?? k}</p>
+                {d.active === k ? <Badge tone="success">Đang dùng</Badge> : ready ? <Badge>Sẵn sàng</Badge> : <Badge tone="gold">Chưa kết nối</Badge>}
+                <p className="text-sm text-ink-2">{c ? `${c.n} file, ${mb(c.bytes)}` : 'Chưa có file'}</p>
+                <div className="ml-auto flex flex-wrap gap-2">
+                  {ready && <Button size="sm" loading={res === 'busy'} icon={<RefreshCw aria-hidden />} onClick={() => check(k)}>Kiểm tra</Button>}
+                  {ready && d.active !== k && (
+                    <Button size="sm" variant="primary" loading={busy === `use-${k}`}
+                      onClick={() => act(`use-${k}`, () => api.put('/admin/storage/active', { kind: k }), `File mới sẽ lưu ở ${STORE_NAME[k] ?? k}.`)}>Dùng nơi này</Button>
+                  )}
+                  {k === 'pcloud' && d.pcloud.configured && !d.pcloud.connected && (
+                    <a href="/api/admin/storage/pcloud/connect" className={buttonClass('primary', 'sm')}>Kết nối pCloud</a>
+                  )}
+                  {k === 'pcloud' && d.pcloud.connected && d.active !== 'pcloud' && (
+                    <Button size="sm" loading={busy === 'off'} onClick={() => act('off', () => api.del('/admin/storage/pcloud'), 'Đã ngắt kết nối pCloud.')}>Ngắt kết nối</Button>
+                  )}
+                </div>
+              </div>
+              {res && res !== 'busy' && <p role="status" className={cx('mt-2 text-sm', res.ok ? 'text-success' : 'text-danger')}>{res.message}</p>}
+              {k === 'pcloud' && !d.pcloud.configured && (
+                <ol className="mt-3 grid gap-2 text-sm text-ink-2 list-decimal pl-5">
+                  <li>Vào <a className="text-accent underline underline-offset-4" href="https://docs.pcloud.com/my_apps/" target="_blank" rel="noreferrer">docs.pcloud.com/my_apps</a>, tạo một app mới.</li>
+                  <li>Trong app, ô <b>Redirect URIs</b> nhập đúng địa chỉ này: <code className="break-all rounded bg-sunken px-1.5 py-0.5 font-mono text-[13px] text-ink">{callback}</code></li>
+                  <li>Vào Cloudflare, Worker của trang, Settings, Variables and Secrets. Thêm hai biến, <b>tick ô Secret</b>: <code className="font-mono text-ink">PCLOUD_CLIENT_ID</code> và <code className="font-mono text-ink">PCLOUD_CLIENT_SECRET</code>, rồi Deploy.</li>
+                  <li>Tải lại trang này, nút Kết nối pCloud sẽ hiện.</li>
+                </ol>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+
+      {(pending > 0 || move) && (
+        <div className="mt-4 rounded-lg bg-sunken p-4">
+          <p className="font-medium text-ink">
+            {move ? `Đã chuyển ${move.done} / ${move.total} file sang ${STORE_NAME[d.active] ?? d.active}` : `Còn ${pending} file nằm ngoài ${STORE_NAME[d.active] ?? d.active}`}
+          </p>
+          <p className="mt-1 text-sm text-ink-2">File được chép sang, bản gốc ở nơi cũ giữ nguyên. Có thể dừng giữa chừng rồi chạy tiếp, không chuyển trùng.</p>
+          {move && (
+            <div role="progressbar" aria-valuemin={0} aria-valuemax={move.total} aria-valuenow={move.done} aria-label="Tiến độ chuyển file" className="mt-3 h-2 overflow-hidden rounded-full bg-line">
+              <div className="h-full bg-accent transition-[width]" style={{ width: `${move.total ? Math.round((move.done / move.total) * 100) : 100}%` }} />
+            </div>
+          )}
+          {move && move.errors.length > 0 && (
+            <details className="mt-3 text-sm">
+              <summary className="cursor-pointer text-danger">{move.errors.length} file chưa chuyển được</summary>
+              <ul className="mt-2 grid gap-1 text-ink-2">{move.errors.slice(0, 20).map((e) => <li key={e.id}>{e.name}: {e.message}</li>)}</ul>
+            </details>
+          )}
+          <div className="mt-3 flex gap-2">
+            {move?.running
+              ? <Button size="sm" onClick={() => { stop.current = true; }}>Dừng</Button>
+              : pending > 0 && <Button size="sm" variant="primary" onClick={migrate}>{move ? 'Chạy tiếp' : `Chuyển ${pending} file`}</Button>}
+          </div>
+        </div>
+      )}
     </Section>
   );
 }
