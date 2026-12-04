@@ -4,10 +4,10 @@ import { api, fileUrl, shrinkImage } from '../lib/api.ts';
 import { Button, Modal, Spinner, cx, useToast } from '../components/ui.tsx';
 import { PHOTO_RATIO } from '../../shared/site.ts';
 
-// Ảnh chân dung của thành viên: tải lên, cắt theo đúng khung dọc mà phả đồ và trang chi tiết dùng, rồi mới lưu.
+// Ảnh chân dung của thành viên: tải lên, cắt theo đúng khung vuông mà phả đồ và trang chi tiết dùng, rồi mới lưu.
 // Ảnh gốc được giữ riêng (photo_original_file_id) để lần sau cắt lại từ ảnh đầy đủ, không phải từ bản đã cắt.
 
-const VIEW_W = 266;
+const VIEW_W = 280;
 const VIEW_H = Math.round(VIEW_W / PHOTO_RATIO);
 /** Bản cắt xuất ra: đủ nét cho trang chi tiết và khi in phả đồ */
 const OUT_W = 760;

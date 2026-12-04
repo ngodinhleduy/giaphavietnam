@@ -8,7 +8,7 @@ import { initials, year } from '../lib/format.ts';
 import { Minus, Plus, Scan } from 'lucide-react';
 import { FullscreenButton } from './ui.tsx';
 
-const CW = 190;
+const CW = 196;
 const CH = 76;
 const SPOUSE_GAP = 14;
 const GAP_X = 22;
@@ -303,7 +303,7 @@ export const FamilyTree = forwardRef<FamilyTreeHandle, {
       aria-label="Cây phả hệ">
       <defs>
         <filter id="gp-gray"><feColorMatrix type="saturate" values="0" /></filter>
-        <clipPath id="gp-avatar"><rect x="11" y="11" width="38" height="54" /></clipPath>
+        <clipPath id="gp-avatar"><rect x="11" y="14" width="48" height="48" /></clipPath>
       </defs>
       <g ref={gRef} transform={t.toString()}>
         <g aria-hidden="true">
@@ -337,21 +337,21 @@ export const FamilyTree = forwardRef<FamilyTreeHandle, {
                 stroke={sel || hit ? '#a81e24' : m.is_hidden ? '#857a6d' : m.is_deceased ? DEAD.line : '#d8cfbf'}
                 strokeWidth={sel ? 2 : 1} strokeDasharray={m.is_hidden ? '5 4' : undefined} />
               {showPhotos && m.photo_file_id ? (
-                <image href={fileUrl(m.photo_file_id)} x="11" y="11" width="38" height="54" clipPath="url(#gp-avatar)"
+                <image href={fileUrl(m.photo_file_id)} x="11" y="14" width="48" height="48" clipPath="url(#gp-avatar)"
                   preserveAspectRatio="xMidYMid slice" filter={m.is_deceased ? 'url(#gp-gray)' : undefined} />
               ) : (
                 <>
-                  <rect x="11" y="11" width="38" height="54" fill={m.is_deceased ? DEAD.frame : '#f3eee4'} />
-                  <text x="30" y={CH / 2 + 7} textAnchor="middle" fontSize="19" fontWeight="500" fill={m.is_deceased ? '#3d3832' : '#201b17'}
+                  <rect x="11" y="14" width="48" height="48" fill={m.is_deceased ? DEAD.frame : '#f3eee4'} />
+                  <text x="35" y={CH / 2 + 7} textAnchor="middle" fontSize="19" fontWeight="500" fill={m.is_deceased ? '#3d3832' : '#201b17'}
                     fontFamily="Newsreader, Noto Serif, Georgia, serif">{initials(m.full_name).slice(-1)}</text>
                 </>
               )}
               {/* Khung ảnh: viền đen mảnh, không hoa văn */}
-              <rect x="11" y="11" width="38" height="54" fill="none" stroke={m.is_deceased ? '#5a554d' : '#141414'} strokeWidth="2.5" />
-              <text x="60" y={lines.length > 1 ? 24 : 32} fontSize="13.5" fontWeight="600" fill={m.is_deceased ? '#3d3832' : '#201b17'}>
-                {lines.map((l, i) => <tspan key={i} x="60" dy={i ? 17 : 0}>{l}</tspan>)}
+              <rect x="11" y="14" width="48" height="48" fill="none" stroke={m.is_deceased ? '#5a554d' : '#141414'} strokeWidth="2.5" />
+              <text x="68" y={lines.length > 1 ? 24 : 32} fontSize="13.5" fontWeight="600" fill={m.is_deceased ? '#3d3832' : '#201b17'}>
+                {lines.map((l, i) => <tspan key={i} x="68" dy={i ? 17 : 0}>{l}</tspan>)}
               </text>
-              <text x="60" y={lines.length > 1 ? 60 : 52} fontSize="12" fill={m.is_deceased ? '#4c443c' : '#6b6156'}>
+              <text x="68" y={lines.length > 1 ? 60 : 52} fontSize="12" fill={m.is_deceased ? '#4c443c' : '#6b6156'}>
                 {yrs}{m.generation && !n.spouse ? `${yrs ? ' · ' : ''}Đời ${m.generation}` : ''}{n.spouse ? `${yrs ? ' · ' : ''}${m.gender === 'female' ? 'Vợ' : 'Chồng'}` : ''}
               </text>
               {n.hasKids && (

@@ -5,7 +5,6 @@ import {
 } from 'react';
 import { Link, type LinkProps } from 'react-router-dom';
 import { ArrowLeft, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, CircleAlert, CircleCheck, Maximize2, Minimize2, X } from 'lucide-react';
-import { PHOTO_RATIO } from '../../shared/site.ts';
 import { fileUrl } from '../lib/api.ts';
 import { initials } from '../lib/format.ts';
 import { fold } from '../../shared/slug.ts';
@@ -256,27 +255,23 @@ export function Badge({ children, tone = 'neutral' }: { children: ReactNode; ton
 }
 
 // ---------- Avatar ----------
-export function Avatar({ m, size = 48, shape = 'round' }: {
-  m: Pick<MemberBrief, 'full_name' | 'gender' | 'photo_file_id' | 'is_deceased'>; size?: number;
-  /** portrait: khung dọc bo góc nhẹ, cùng tỉ lệ với ảnh trên phả đồ. Dùng ở nơi ảnh đủ lớn để thấy cả khuôn mặt. */
-  shape?: 'round' | 'portrait';
-}) {
+/** Ảnh chân dung thành viên: khung vuông bo góc nhẹ ở mọi cỡ, cùng tỉ lệ với ảnh trên phả đồ và công cụ cắt ảnh. */
+export function Avatar({ m, size = 48 }: { m: Pick<MemberBrief, 'full_name' | 'gender' | 'photo_file_id' | 'is_deceased'>; size?: number }) {
   const [broken, setBroken] = useState(false);
   const ring = m.gender === 'male' ? 'ring-male/30' : 'ring-female/30';
-  const portrait = shape === 'portrait';
-  const box = { width: size, height: portrait ? Math.round(size / PHOTO_RATIO) : size };
-  const round = portrait ? 'rounded-lg' : 'rounded-full';
+  // Bo góc theo cỡ: ảnh nhỏ bo ít để vẫn đọc ra hình vuông
+  const round = size < 40 ? 'rounded' : size < 72 ? 'rounded-md' : 'rounded-lg';
   if (m.photo_file_id && !broken)
     return (
-      <img src={fileUrl(m.photo_file_id)} alt="" width={box.width} height={box.height} onError={() => setBroken(true)}
+      <img src={fileUrl(m.photo_file_id)} alt="" width={size} height={size} onError={() => setBroken(true)}
         className={cx(round, 'object-cover ring-2 shrink-0', ring, !!m.is_deceased && 'grayscale')}
-        style={box} />
+        style={{ width: size, height: size }} />
     );
   return (
     <span aria-hidden
       className={cx('inline-flex items-center justify-center ring-2 shrink-0 font-serif font-semibold', round,
         ring, m.is_deceased ? 'bg-sunken text-ink-2' : m.gender === 'male' ? 'bg-[#e8eef7] text-male' : 'bg-[#f7e9ef] text-female')}
-      style={{ ...box, fontSize: size * 0.4 }}>
+      style={{ width: size, height: size, fontSize: size * 0.4 }}>
       {initials(m.full_name)}
     </span>
   );

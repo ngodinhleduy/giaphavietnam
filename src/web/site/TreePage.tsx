@@ -260,7 +260,7 @@ function Legend() {
   // Mỗi mục là một thẻ thu nhỏ đúng như trên cây: nền thẻ và khung ảnh
   const card = (bg: string, line: string, frame: string, stroke: string) => (
     <i aria-hidden className="inline-flex items-center gap-1 w-9 h-5 px-1 rounded-[3px] border" style={{ background: bg, borderColor: line }}>
-      <i className="w-2 h-3 border-[1.5px]" style={{ background: frame, borderColor: stroke }} />
+      <i className="size-2.5 border-[1.5px]" style={{ background: frame, borderColor: stroke }} />
       <i className="flex-1 h-0.5 rounded" style={{ background: stroke }} />
     </i>
   );

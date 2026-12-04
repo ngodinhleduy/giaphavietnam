@@ -99,7 +99,7 @@ export function ContactPage() {
               <ul className="mt-3 space-y-3">
                 {people.map((p) => (
                   <li key={p.name + p.phone} className="flex items-center gap-3">
-                    <span aria-hidden className="size-10 shrink-0 rounded-full bg-sunken inline-flex items-center justify-center font-serif font-semibold text-ink-2">{initials(p.name)}</span>
+                    <span aria-hidden className="size-10 shrink-0 rounded-md bg-sunken inline-flex items-center justify-center font-serif font-semibold text-ink-2">{initials(p.name)}</span>
                     <span className="min-w-0 flex-1 leading-snug">
                       <span className="block font-medium text-ink">{p.name}</span>
                       {p.role && <span className="block text-sm text-ink-2">{p.role}</span>}

@@ -42,7 +42,7 @@ export function MemberPage() {
     <Container className="py-6 sm:py-10">
       <Crumbs items={[{ to: '/pha-do', label: 'Phả đồ' }]} current={m.full_name} />
       <div className="flex flex-row gap-4 sm:gap-6 items-center sm:items-start">
-        <Avatar m={m} size={104} shape="portrait" />
+        <Avatar m={m} size={112} />
         <div className="flex-1 min-w-0">
           <h1 className="font-serif text-2xl sm:text-3xl font-semibold">{m.full_name}</h1>
           {m.alias && <p className="mt-1 text-ink-2">{m.alias}</p>}
