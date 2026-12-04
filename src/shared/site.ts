@@ -35,3 +35,6 @@ export const safeUrl = (v: unknown) => {
 export type HomeLayout = 'classic' | 'magazine' | 'monument' | 'sidebar' | 'scroll';
 export const layoutOf = (t: TemplateId): HomeLayout =>
   t === 'gom-lam' ? 'magazine' : t === 'hoang-thanh' ? 'monument' : t === 'ngoi-reu' ? 'sidebar' : t === 'muc-tau' ? 'scroll' : 'classic';
+
+/** Tỉ lệ rộng / cao của khung ảnh chân dung. Phả đồ, trang chi tiết và công cụ cắt ảnh dùng chung để không nơi nào cắt mất mặt. */
+export const PHOTO_RATIO = 38 / 54;

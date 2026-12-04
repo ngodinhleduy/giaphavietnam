@@ -3,7 +3,7 @@ import type { DB } from './db.ts';
 
 const COLUMNS: Record<string, Record<string, string>> = {
   events: { map: 'TEXT' },          // vị trí Google Maps của nơi tổ chức
-  members: { burial_map: 'TEXT' },  // vị trí Google Maps của nơi an nghỉ
+  members: { burial_map: 'TEXT', photo_original_file_id: 'INTEGER' },  // vị trí Google Maps của nơi an nghỉ
 };
 
 let ready = false;

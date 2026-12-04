@@ -37,7 +37,7 @@ const FILE_SETTINGS = ['logo_file_id', 'banner_file_id', 'intro_image_file_id', 
 const MEMBER_FIELDS = [
   'full_name', 'alias', 'gender', 'generation', 'father_id', 'mother_id', 'birth_order', 'is_blood',
   'is_deceased', 'birth_date', 'death_date', 'death_lunar_day', 'death_lunar_month', 'burial_place',
-  'hometown', 'occupation', 'branch', 'bio', 'photo_file_id', 'is_hidden', 'title_role', 'child_type', 'burial_map',
+  'hometown', 'occupation', 'branch', 'bio', 'photo_file_id', 'is_hidden', 'title_role', 'child_type', 'burial_map', 'photo_original_file_id',
 ] as const;
 const CHILD_TYPES = ['biological', 'adopted', 'out_of_wedlock'];
 // Chuẩn hóa ba trường mới để không ghi NULL vào cột NOT NULL
@@ -47,6 +47,8 @@ const normMember = (b: any) => ({
   child_type: CHILD_TYPES.includes(b.child_type) ? b.child_type : 'biological',
   title_role: String(b.title_role ?? '').trim() || null,
   burial_map: cleanMapInput(b.burial_map) || null,
+  // Ảnh gốc chỉ có nghĩa khi còn ảnh chân dung
+  photo_original_file_id: Number(b.photo_file_id) > 0 && Number(b.photo_original_file_id) > 0 ? Number(b.photo_original_file_id) : null,
 });
 
 // Tên gọi của từng nhóm dữ liệu trong nhật ký
@@ -342,7 +344,7 @@ export function createApp(resolveDeps: (c: C) => Deps | Promise<Deps>) {
   app.get('/files/:id', async (c) => {
     const f = await db(c).first<any>('SELECT * FROM files WHERE id = ?', [c.req.param('id')]);
     if (!f) throw new HttpError(404, 'Không có file.');
-    const isMemberPhoto = await db(c).first('SELECT 1 FROM members WHERE photo_file_id = ? LIMIT 1', [f.id]);
+    const isMemberPhoto = await db(c).first('SELECT 1 FROM members WHERE photo_file_id = ? OR photo_original_file_id = ? LIMIT 1', [f.id, f.id]);
     if (isMemberPhoto && !(await canView(c))) throw new HttpError(401, 'Cần mã bảo mật.');
     const deps = c.get('deps');
     const store = deps.readers?.[f.storage] ?? (f.storage === deps.storage.kind ? deps.storage : undefined);
@@ -449,7 +451,7 @@ export function createApp(resolveDeps: (c: C) => Deps | Promise<Deps>) {
        ${admin ? '' : 'WHERE m.is_hidden = 0'} ORDER BY m.generation, m.id`,
     )).map((r) => (mask ? maskLiving(r) : r));
     const head = ['ID', 'Đời', 'Họ tên', 'Tên khác', 'Giới tính', 'Cha', 'Mẹ', 'Thứ', 'Ngày sinh', 'Ngày mất',
-      'Giỗ (âm)', 'Đã mất', 'Huyết thống', 'Chi', 'Quê quán', 'Nơi an táng'];
+      'Giỗ (âm)', 'Đã mất', 'Huyết thống', 'Chi', 'Địa chỉ', 'Nơi an táng'];
     const esc = (v: unknown) => {
       const s = v == null ? '' : String(v);
       return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;

@@ -13,7 +13,8 @@ import {
 } from '../components/ui.tsx';
 import { DateInput, LunarDayMonth } from '../components/DateInput.tsx';
 const RichEditor = lazy(() => import('../components/RichEditor.tsx'));
-import { ImageUpload, useMe } from './AdminLayout.tsx';
+import { useMe } from './AdminLayout.tsx';
+import { MemberPhoto } from './PhotoCrop.tsx';
 import { ImportDialog, exportExcel } from './Import.tsx';
 
 type Row = MemberBrief & { father_name: string | null; mother_name: string | null; updated_at: string; is_hidden?: number };
@@ -145,13 +146,13 @@ type Form = {
   full_name: string; alias: string; gender: 'male' | 'female'; father_id: number | null; mother_id: number | null;
   birth_order: string; is_blood: boolean; is_deceased: boolean; birth_date: string; death_date: string;
   death_lunar_day: string; death_lunar_month: string; branch: string; hometown: string; occupation: string;
-  burial_place: string; burial_map: string; bio: string; photo_file_id: number | null; generation: string;
+  burial_place: string; burial_map: string; bio: string; photo_file_id: number | null; photo_original_file_id: number | null; generation: string;
   is_hidden: boolean; title_role: string; child_type: string;
 };
 const EMPTY: Form = {
   full_name: '', alias: '', gender: 'male', father_id: null, mother_id: null, birth_order: '', is_blood: true,
   is_deceased: false, birth_date: '', death_date: '', death_lunar_day: '', death_lunar_month: '', branch: '', hometown: '',
-  occupation: '', burial_place: '', burial_map: '', bio: '', photo_file_id: null, generation: '',
+  occupation: '', burial_place: '', burial_map: '', bio: '', photo_file_id: null, photo_original_file_id: null, generation: '',
   is_hidden: false, title_role: '', child_type: 'biological',
 };
 type MarriageRow = { id: number; husband_id: number; wife_id: number; husband_name: string; wife_name: string; order_no: number };
@@ -201,7 +202,7 @@ export function MemberForm() {
         birth_order: s(d.birth_order), is_blood: !!d.is_blood, is_deceased: !!d.is_deceased, birth_date: s(d.birth_date),
         death_date: s(d.death_date), death_lunar_day: s(d.death_lunar_day), death_lunar_month: s(d.death_lunar_month),
         branch: s(d.branch), hometown: s(d.hometown), occupation: s(d.occupation), burial_place: s(d.burial_place), burial_map: s(d.burial_map),
-        bio: s(d.bio), photo_file_id: d.photo_file_id, generation: s(d.generation),
+        bio: s(d.bio), photo_file_id: d.photo_file_id, photo_original_file_id: d.photo_original_file_id ?? null, generation: s(d.generation),
         is_hidden: !!d.is_hidden, title_role: s(d.title_role), child_type: d.child_type || 'biological',
       };
       setF(v);
@@ -436,7 +437,7 @@ export function MemberForm() {
                   <option value="out_of_wedlock">Con ngoài giá thú</option>
                 </Select>
               </Field>
-              <Field label="Quê quán" htmlFor="ht"><Input id="ht" value={f.hometown} onChange={(e) => set('hometown', e.target.value)} /></Field>
+              <Field label="Địa chỉ" htmlFor="ht"><Input id="ht" value={f.hometown} onChange={(e) => set('hometown', e.target.value)} /></Field>
               <Field label="Nghề nghiệp" htmlFor="oc"><Input id="oc" value={f.occupation} onChange={(e) => set('occupation', e.target.value)} /></Field>
               <div className="sm:col-span-2 pt-1">
                 <Switch label="Mang huyết thống dòng họ" checked={f.is_blood} onChange={(v) => set('is_blood', v)}
@@ -452,7 +453,8 @@ export function MemberForm() {
 
         <div className="space-y-4 sm:space-y-6 lg:sticky lg:top-6 self-start min-w-0">
           <Section title="Ảnh chân dung">
-            <ImageUpload value={f.photo_file_id} onChange={(v) => set('photo_file_id', v)} label="Ảnh" round />
+            <MemberPhoto value={f.photo_file_id} original={f.photo_original_file_id}
+              onChange={(v) => setF((p) => ({ ...p, photo_file_id: v.photo, photo_original_file_id: v.original }))} />
           </Section>
           <div className="max-lg:fixed max-lg:inset-x-0 max-lg:bottom-0 max-lg:z-20 max-lg:bg-surface/95 max-lg:backdrop-blur max-lg:border-t max-lg:border-line max-lg:px-4 max-lg:pt-3 max-lg:pb-[max(0.75rem,env(safe-area-inset-bottom))] flex flex-row-reverse lg:flex-col gap-2">
             <Button type="submit" variant="primary" loading={busy} icon={isNew ? <UserPlus aria-hidden /> : <Save aria-hidden />} className="flex-1 lg:flex-none">{isNew ? 'Thêm thành viên' : 'Lưu thay đổi'}</Button>

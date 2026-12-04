@@ -34,7 +34,7 @@ export function MemberPage() {
     ['Ngày sinh', formatDate(m.birth_date), lunarNote(m.birth_date)],
     ['Ngày mất', m.is_deceased ? formatDate(m.death_date) || 'Không rõ' : null, lunarNote(m.death_date)],
     ['Ngày giỗ', m.death_lunar_day ? `${m.death_lunar_day}/${m.death_lunar_month} âm lịch` : null, m.death_lunar_day ? 'Hằng năm' : undefined],
-    ['Quê quán', m.hometown],
+    ['Địa chỉ', m.hometown],
     ['Nghề nghiệp', m.occupation],
   ];
   const hasBurial = !!m.is_deceased && !!(m.burial_place || m.burial_map);
@@ -42,7 +42,7 @@ export function MemberPage() {
     <Container className="py-6 sm:py-10">
       <Crumbs items={[{ to: '/pha-do', label: 'Phả đồ' }]} current={m.full_name} />
       <div className="flex flex-row gap-4 sm:gap-6 items-center sm:items-start">
-        <Avatar m={m} size={88} />
+        <Avatar m={m} size={104} shape="portrait" />
         <div className="flex-1 min-w-0">
           <h1 className="font-serif text-2xl sm:text-3xl font-semibold">{m.full_name}</h1>
           {m.alias && <p className="mt-1 text-ink-2">{m.alias}</p>}

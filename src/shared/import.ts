@@ -23,7 +23,7 @@ export const IMPORT_FIELDS = [
   { key: 'is_deceased', label: 'Đã mất', aliases: ['da mat', 'isdied'] },
   { key: 'is_blood', label: 'Huyết thống', aliases: ['huyet thong', 'trong ho', 'isfamily'] },
   { key: 'branch', label: 'Chi', aliases: ['chi', 'nhanh', 'chi nhanh'] },
-  { key: 'hometown', label: 'Quê quán', aliases: ['que quan', 'que'] },
+  { key: 'hometown', label: 'Địa chỉ', aliases: ['dia chi', 'que quan', 'que'] },
   { key: 'burial_place', label: 'Nơi an táng', aliases: ['noi an tang', 'mo phan', 'an tang'] },
   { key: 'occupation', label: 'Nghề nghiệp', aliases: ['nghe nghiep', 'nghe'] },
   { key: 'title_role', label: 'Chức danh, vai vế', aliases: ['chuc danh vai ve', 'chuc danh', 'vai ve', 'titlerole', 'chuc vu'] },
@@ -416,7 +416,7 @@ export function buildPlan(rows: Cell[][], map: Mapping, existing: Existing[], op
 /** Các cột của file mẫu và file xuất. Nhập lại file xuất sẽ cho đúng cây ban đầu. */
 export const EXPORT_COLUMNS = [
   'Mã', 'Họ tên', 'Tên khác', 'Giới tính', 'Đời', 'Mã cha', 'Mã mẹ', 'Mã vợ/chồng', 'Con thứ', 'Ngày sinh', 'Ngày mất',
-  'Ngày giỗ (âm lịch)', 'Đã mất', 'Huyết thống', 'Chi', 'Quê quán', 'Nơi an táng', 'Nghề nghiệp', 'Chức danh', 'Loại con', 'Ẩn trên website',
+  'Ngày giỗ (âm lịch)', 'Đã mất', 'Huyết thống', 'Chi', 'Địa chỉ', 'Nơi an táng', 'Nghề nghiệp', 'Chức danh', 'Loại con', 'Ẩn trên website',
 ] as const;
 
 export function exportRows(members: any[], marriages: { husband_id: number; wife_id: number; order_no: number }[]): (string | number)[][] {
