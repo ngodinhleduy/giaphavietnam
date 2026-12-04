@@ -280,7 +280,7 @@ export function SettingsAdmin() {
       </div>
 
       {tab !== 'security' && (
-        <div className="fixed bottom-0 right-0 left-0 md:left-[220px] lg:left-[240px] 2xl:left-[264px] z-20 border-t border-line bg-surface/95 backdrop-blur px-4 sm:px-6 lg:px-8 2xl:px-12 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] flex items-center gap-3">
+        <div className="gp-savebar-fixed fixed bottom-0 right-0 left-0 md:left-[220px] lg:left-[240px] 2xl:left-[264px] z-20 border-t border-line bg-surface px-4 sm:px-6 lg:px-8 2xl:px-12 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] flex items-center gap-3">
           <p role="status" className="flex-1 min-w-0 text-sm text-ink-2 truncate">{dirty ? 'Có thay đổi chưa lưu.' : 'Thay đổi chỉ áp dụng sau khi bấm Lưu.'}</p>
           {dirty && <Button icon={<RotateCcw aria-hidden />} onClick={() => { setF(data); setPeople(parsePeople(data.contact_people)); }}><span className="max-sm:sr-only">Bỏ thay đổi</span></Button>}
           <Button variant="primary" icon={<Save aria-hidden />} loading={busy} disabled={!dirty} onClick={() => save()}>Lưu lại</Button>

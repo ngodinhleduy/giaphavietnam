@@ -204,7 +204,7 @@ export function ArticleForm() {
                   <Input id="sl" value={f.slug} placeholder={slugify(f.title)} onChange={(e) => setF({ ...f, slug: e.target.value })} />
                 </Field>
               </details>
-              <div className="max-lg:fixed max-lg:inset-x-0 max-lg:bottom-0 max-lg:z-20 max-lg:bg-surface/95 max-lg:backdrop-blur max-lg:border-t max-lg:border-line max-lg:px-4 max-lg:pt-3 max-lg:pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+              <div className="gp-savebar max-lg:fixed max-lg:inset-x-0 max-lg:bottom-0 max-lg:z-20 max-lg:bg-surface max-lg:border-t max-lg:border-line max-lg:px-4 max-lg:pt-3 max-lg:pb-[max(0.75rem,env(safe-area-inset-bottom))]">
                 <Button type="submit" variant="primary" className="w-full" icon={<Save aria-hidden />} loading={busy}>Lưu</Button>
               </div>
             </div>

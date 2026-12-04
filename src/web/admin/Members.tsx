@@ -456,7 +456,7 @@ export function MemberForm() {
             <MemberPhoto value={f.photo_file_id} original={f.photo_original_file_id}
               onChange={(v) => setF((p) => ({ ...p, photo_file_id: v.photo, photo_original_file_id: v.original }))} />
           </Section>
-          <div className="max-lg:fixed max-lg:inset-x-0 max-lg:bottom-0 max-lg:z-20 max-lg:bg-surface/95 max-lg:backdrop-blur max-lg:border-t max-lg:border-line max-lg:px-4 max-lg:pt-3 max-lg:pb-[max(0.75rem,env(safe-area-inset-bottom))] flex flex-row-reverse lg:flex-col gap-2">
+          <div className="gp-savebar max-lg:fixed max-lg:inset-x-0 max-lg:bottom-0 max-lg:z-20 max-lg:bg-surface max-lg:border-t max-lg:border-line max-lg:px-4 max-lg:pt-3 max-lg:pb-[max(0.75rem,env(safe-area-inset-bottom))] flex flex-row-reverse lg:flex-col gap-2">
             <Button type="submit" variant="primary" loading={busy} icon={isNew ? <UserPlus aria-hidden /> : <Save aria-hidden />} className="flex-1 lg:flex-none">{isNew ? 'Thêm thành viên' : 'Lưu thay đổi'}</Button>
             <SaveMore busy={busy} canSibling={!!(f.father_id || f.mother_id)} onPick={(t) => save(t)} />
           </div>

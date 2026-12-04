@@ -273,3 +273,10 @@ html {
 /* Rồng trên nền giấy dó */
 .gp-dragon { mix-blend-mode: multiply; }
 .gp-son-veil { background: radial-gradient(closest-side, color-mix(in srgb, var(--color-son) 90%, transparent), color-mix(in srgb, var(--color-son) 60%, transparent) 60%, color-mix(in srgb, var(--color-son) 25%, transparent) 100%); }
+
+/* Thanh lưu cố định ở đáy màn hình điện thoại. Trên iOS, khi thanh công cụ của trình duyệt thu vào hoặc bật ra,
+   phần tử fixed bottom có lúc bị đẩy lên, để lộ nội dung trang bên dưới. Phần nền kéo dài xuống dưới che khoảng hở đó. */
+@media (max-width: 1023.98px) {
+  .gp-savebar::after { content: ''; position: absolute; left: 0; right: 0; top: 100%; height: 12rem; background: var(--color-surface); }
+}
+.gp-savebar-fixed::after { content: ''; position: absolute; left: 0; right: 0; top: 100%; height: 12rem; background: var(--color-surface); }
