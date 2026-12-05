@@ -46,7 +46,11 @@ function NotFound() {
   );
 }
 
-createRoot(document.getElementById('root')!).render(
+// Địa chỉ có www và không www là hai máy chủ khác nhau với trình duyệt, nên mã bảo mật và phiên đăng nhập không dùng chung.
+// Đưa mọi người về một địa chỉ duy nhất (không www) để nhập mã một lần là đủ.
+const toApex = location.hostname.startsWith('www.');
+if (toApex) location.replace(location.href.replace('//www.', '//'));
+else createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <ToastProvider>
       <BrowserRouter>
