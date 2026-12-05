@@ -1,14 +1,14 @@
 import { Link } from 'react-router-dom';
-import { useApi } from '../lib/api.ts';
+import { api, useApi } from '../lib/api.ts';
 import type { UpcomingEvent } from '../lib/types.ts';
 import { daysUntil, weekday } from '../lib/format.ts';
 import { solarToLunar } from '../../shared/lunar.ts';
 import { mapEmbedUrl } from '../../shared/map.ts';
 import { MapView } from '../components/MapEmbed.tsx';
-import { ChevronDown, Map as MapIcon, MapPin } from 'lucide-react';
-import { Container } from './SiteLayout.tsx';
-import { Badge, EmptyState, ErrorState, Loading, PageHeader, cx } from '../components/ui.tsx';
-import { useState } from 'react';
+import { ChevronDown, Lock, Map as MapIcon, MapPin } from 'lucide-react';
+import { Container, useSite } from './SiteLayout.tsx';
+import { Badge, Button, EmptyState, ErrorState, Field, Loading, PageHeader, PasswordInput, cx } from '../components/ui.tsx';
+import { useState, type FormEvent } from 'react';
 
 export function EventRow({ e, compact }: { e: UpcomingEvent; compact?: boolean }) {
   const [y, m, d] = e.next_date.split('-').map(Number);
@@ -52,7 +52,41 @@ export function EventRow({ e, compact }: { e: UpcomingEvent; compact?: boolean }
   );
 }
 
+/** Ngày giỗ bị ẩn khi trang đặt mã bảo mật và người xem chưa nhập. Cho nhập mã ngay tại đây thay vì báo "không có sự kiện". */
+function GioGate({ onUnlocked }: { onUnlocked: () => void }) {
+  const [code, setCode] = useState('');
+  const [err, setErr] = useState('');
+  const [busy, setBusy] = useState(false);
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    setErr('');
+    try {
+      await api.post('/viewer/unlock', { passcode: code });
+      onUnlocked();
+    } catch (e: any) {
+      setErr(e.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <form onSubmit={submit} className="mb-6 rounded-xl border border-line bg-surface p-5">
+      <p className="flex items-center gap-2 font-semibold text-ink"><Lock aria-hidden className="size-4 text-accent" />Ngày giỗ chỉ dành cho con cháu trong họ</p>
+      <p className="mt-1 text-sm text-ink-2">Nhập mã bảo mật do ban liên lạc cung cấp để xem lịch giỗ. Các sự kiện chung vẫn hiện bình thường.</p>
+      <div className="mt-4 flex flex-wrap items-end gap-3">
+        <Field label="Mã bảo mật" htmlFor="gio-pc" error={err} className="min-w-0 flex-1 basis-56">
+          <PasswordInput id="gio-pc" autoComplete="off" value={code} onChange={(e) => setCode(e.target.value)} aria-invalid={!!err} />
+        </Field>
+        <Button type="submit" variant="primary" loading={busy} disabled={!code} className={cx(err && 'mb-7')}>Xem ngày giỗ</Button>
+      </div>
+    </form>
+  );
+}
+
 export function EventsPage() {
+  const { site, reload: reloadSite } = useSite();
+  const gated = site.locked && !site.unlocked;
   const [filter, setFilter] = useState<'all' | 'event' | 'gio'>('all');
   const { data, error, loading, reload } = useApi<UpcomingEvent[]>('/events/upcoming?days=380');
   const list = (data ?? []).filter((e) => filter === 'all' || e.kind === filter);
@@ -72,8 +106,11 @@ export function EventsPage() {
           </button>
         ))}
       </div>
+      {gated && filter !== 'event' && <GioGate onUnlocked={() => { reloadSite(); reload(); }} />}
       {loading ? <Loading /> : error ? <ErrorState error={error} onRetry={reload} /> : !list.length ? (
-        <EmptyState title="Không có sự kiện" text="Chưa có sự kiện nào trong 12 tháng tới." />
+        gated && filter === 'gio' ? null
+          : <EmptyState title={filter === 'gio' ? 'Chưa có ngày giỗ' : 'Không có sự kiện'}
+              text={filter === 'gio' ? 'Ngày giỗ lấy từ ngày giỗ âm lịch trong hồ sơ của người đã mất. Chưa có hồ sơ nào ghi ngày này.' : 'Chưa có sự kiện nào trong 12 tháng tới.'} />
       ) : (
         <div className="space-y-8">
           {[...byMonth].map(([k, evs]) => (
