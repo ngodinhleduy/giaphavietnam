@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { Download, Eye, EyeOff, MapPin, Pencil, Plus, Save, SearchX, Trash2, Upload, UserPlus, Users } from 'lucide-react';
 import { MapField } from '../components/MapEmbed.tsx';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
@@ -8,7 +8,7 @@ import { lifespan } from '../lib/format.ts';
 import { fold } from '../../shared/slug.ts';
 import { solarToLunar } from '../../shared/lunar.ts';
 import {
-  Avatar, Badge, Button, EmptyState, ErrorState, Field, Input, LinkButton, Loading, MemberPicker, Modal, PageHeader, Pagination, SearchInput, TableCard, usePageSize, Segmented, Select,
+  Avatar, Badge, Button, EmptyState, ErrorState, Field, Input, LinkButton, Loading, MemberPicker, Modal, PageHeader, Pagination, SearchInput, TableCard, usePageSize, useSessionState, Segmented, Select,
   Switch, Textarea, cx, useToast,
 } from '../components/ui.tsx';
 import { DateInput, LunarDayMonth } from '../components/DateInput.tsx';
@@ -21,9 +21,10 @@ type Row = MemberBrief & { father_name: string | null; mother_name: string | nul
 
 export function MembersAdmin() {
   const { data, error, loading, reload } = useApi<Row[]>('/admin/members');
-  const [q, setQ] = useState('');
-  const [gen, setGen] = useState('');
-  const [page, setPage] = useState(0);
+  // Bộ lọc và trang đang xem được nhớ trong phiên, để quay lại từ trang chi tiết không phải lọc lại
+  const [q, setQ] = useSessionState('members-q', '');
+  const [gen, setGen] = useSessionState('members-gen', '');
+  const [page, setPage] = useSessionState('members-page', 0);
   const [importing, setImporting] = useState(false);
   const [exporting, setExporting] = useState(false);
   const isAdmin = useMe()?.role === 'admin';
@@ -33,7 +34,11 @@ export function MembersAdmin() {
     const f = fold(q);
     return (data ?? []).filter((m) => (!f || fold(m.full_name).includes(f)) && (!gen || m.generation === Number(gen)));
   }, [data, q, gen]);
-  useEffect(() => setPage(0), [q, gen]);
+  // Đổi bộ lọc thì về trang đầu. Bỏ qua lần chạy đầu để giữ trang đã nhớ.
+  const first = useRef(true);
+  useEffect(() => { if (first.current) first.current = false; else setPage(0); }, [q, gen]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Trang đã nhớ có thể vượt quá số dòng hiện có (dữ liệu vừa bị xóa bớt): quay về trang đầu
+  useEffect(() => { if (data && page > 0 && page * PER >= list.length) setPage(0); }, [data, list.length, PER]); // eslint-disable-line react-hooks/exhaustive-deps
   const maxGen = Math.max(1, ...(data ?? []).map((m) => m.generation ?? 1));
   const [removing, setRemoving] = useState<Row | null>(null);
   const [acting, setActing] = useState(false);

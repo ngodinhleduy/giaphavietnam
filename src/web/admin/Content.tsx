@@ -1,10 +1,10 @@
-import { lazy, Suspense, useEffect, useState, type FormEvent } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { api, fileUrl, pool, shrinkImage, useApi } from '../lib/api.ts';
 import { formatDate } from '../lib/format.ts';
 import { CalendarDays, Check, FileText, Images, MapPin, Pencil, Plus, Repeat, Save, Star, Trash2, UploadCloud } from 'lucide-react';
 import {
-  Badge, Button, EmptyState, ErrorState, Field, Input, LinkButton, Loading, Modal, PageHeader, Pagination, Segmented, TableCard, usePageSize, Select, Spinner, Switch, Textarea, cx, useToast,
+  Badge, Button, EmptyState, ErrorState, Field, Input, LinkButton, Loading, Modal, PageHeader, Pagination, Segmented, TableCard, usePageSize, useSessionState, Select, Spinner, Switch, Textarea, cx, useToast,
 } from '../components/ui.tsx';
 import { ImageUpload, useMe } from './AdminLayout.tsx';
 import { Section } from './Members.tsx';
@@ -18,11 +18,12 @@ const RichEditor = lazy(() => import('../components/RichEditor.tsx'));
 export function ArticlesAdmin() {
   const { data, error, loading, reload } = useApi<any[]>('/admin/articles');
   const [size, setSize] = usePageSize('articles');
-  const [page, setPage] = useState(0);
-  const [status, setStatus] = useState<'all' | '1' | '2' | '0'>('all');
+  const [page, setPage] = useSessionState('articles-page', 0);
+  const [status, setStatus] = useSessionState<'all' | '1' | '2' | '0'>('articles-status', 'all');
   const list = (data ?? []).filter((a) => status === 'all' || String(a.published) === status);
   const count = (v: number) => (data ?? []).filter((a) => a.published === v).length;
-  useEffect(() => setPage(0), [status]);
+  const first = useRef(true);
+  useEffect(() => { if (first.current) first.current = false; else setPage(0); }, [status]); // eslint-disable-line react-hooks/exhaustive-deps
   const isAdmin = useMe()?.role === 'admin';
   const toast = useToast();
   const MAX = 5;

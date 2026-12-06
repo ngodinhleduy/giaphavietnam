@@ -7,7 +7,7 @@ import { fold } from '../../shared/slug.ts';
 import { Container, useSite } from './SiteLayout.tsx';
 import { DEAD, FamilyTree, TreeControls, useTreeModel, type FamilyTreeHandle, type TreeOptions } from '../components/FamilyTree.tsx';
 import {
-  Avatar, Badge, Button, Checkbox, PasswordInput, rankByName, SearchInput, EmptyState, ErrorState, Field, Loading, MemberPicker, PageHeader, Select, cx, useFullscreen,
+  Avatar, Badge, Button, Checkbox, PasswordInput, rankByName, SearchInput, EmptyState, ErrorState, Field, Loading, MemberPicker, PageHeader, Select, cx, useFullscreen, useSessionState,
 } from '../components/ui.tsx';
 
 type TreeData = { members: MemberBrief[]; marriages: Marriage[] };
@@ -305,9 +305,10 @@ function MemberPanel({ m, onClose, onDescendants, childrenCount }: {
 }
 
 function MemberGrid({ members, maxGen }: { members: MemberBrief[]; maxGen: number }) {
-  const [q, setQ] = useState('');
-  const [gen, setGen] = useState('');
-  const [kind, setKind] = useState('');
+  // Nhớ bộ lọc trong phiên: xem một người rồi quay lại, danh sách vẫn ở bộ lọc cũ
+  const [q, setQ] = useSessionState('list-q', '');
+  const [gen, setGen] = useSessionState('list-gen', '');
+  const [kind, setKind] = useSessionState('list-kind', '');
   const list = useMemo(() => {
     const f = fold(q);
     return members.filter((m) =>

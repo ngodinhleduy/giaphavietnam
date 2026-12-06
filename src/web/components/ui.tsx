@@ -488,6 +488,16 @@ export function PageHeader({ title, subtitle, actions, back }: { title: string; 
 // ---------- Bảng: khung cao hết màn hình + phân trang ----------
 const PAGE_SIZES = [10, 20, 50, 100];
 /** Số dòng mỗi trang, nhớ theo từng bảng trong trình duyệt. */
+/** useState nhớ giá trị trong phiên làm việc của tab (sessionStorage). Dùng cho bộ lọc và số trang của các bảng:
+ *  mở một dòng xem chi tiết rồi quay lại, bảng vẫn ở đúng bộ lọc và trang đang xem. Đóng tab là hết. */
+export function useSessionState<T>(key: string, initial: T): [T, (v: T) => void] {
+  const [v, set] = useState<T>(() => {
+    try { const raw = sessionStorage.getItem(`gp-${key}`); return raw === null ? initial : (JSON.parse(raw) as T); } catch { return initial; }
+  });
+  const setV = (n: T) => { set(n); try { sessionStorage.setItem(`gp-${key}`, JSON.stringify(n)); } catch { /* bỏ qua */ } };
+  return [v, setV];
+}
+
 export function usePageSize(key: string, initial = 20) {
   const [size, set] = useState(() => {
     try { const v = Number(localStorage.getItem(`gp-rows-${key}`)); return PAGE_SIZES.includes(v) ? v : initial; } catch { return initial; }
