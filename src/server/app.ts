@@ -915,7 +915,7 @@ export function createApp(resolveDeps: (c: C) => Deps | Promise<Deps>) {
     return c.json(await storageState(c));
   });
 
-  // Chép file từ các nơi lưu khác sang nơi đang chọn, mỗi lần một lô nhỏ để không vượt giới hạn thời gian của Workers.
+  // Chép file từ các nơi lưu khác sang nơi đang chọn, mỗi lần một lô 12 file để không vượt giới hạn của Workers (50 lượt gọi ra ngoài mỗi request).
   // File gốc được giữ nguyên ở nơi cũ làm bản sao; chỉ đổi con trỏ trong bảng files.
   app.post('/admin/storage/migrate', async (c) => {
     const target = await writeStore(c);
@@ -923,10 +923,10 @@ export function createApp(resolveDeps: (c: C) => Deps | Promise<Deps>) {
     // skip: các file đã lỗi ở lô trước, bỏ qua để lô sau không kẹt lại ở chúng
     const skip = (c.req.query('skip') ?? '').split(',').map(Number).filter((n) => Number.isInteger(n) && n > 0).slice(0, 200);
     const rows = await db(c).all<{ id: number; storage: string; remote_id: string; name: string; mime: string }>(
-      `SELECT id, storage, remote_id, name, mime FROM files WHERE storage <> ?${skip.length ? ` AND id NOT IN (${skip.join(',')})` : ''} ORDER BY id LIMIT 4`, [target.kind]);
+      `SELECT id, storage, remote_id, name, mime FROM files WHERE storage <> ?${skip.length ? ` AND id NOT IN (${skip.join(',')})` : ''} ORDER BY id LIMIT 12`, [target.kind]);
     let moved = 0;
     const errors: { id: number; name: string; message: string }[] = [];
-    for (const f of rows) {
+    const moveOne = async (f: (typeof rows)[number]) => {
       try {
         const src = all[f.storage];
         if (!src) throw new Error(`Nơi lưu "${f.storage}" chưa được cấu hình.`);
@@ -939,7 +939,11 @@ export function createApp(resolveDeps: (c: C) => Deps | Promise<Deps>) {
       } catch (e: any) {
         errors.push({ id: f.id, name: f.name, message: e.message });
       }
-    }
+    };
+    // Chạy song song 4 file một lúc: mỗi file là một lượt tải về và một lượt tải lên, phần lớn thời gian là chờ mạng.
+    // Workers cho mở tối đa 6 kết nối ra ngoài cùng lúc, nên 4 là mức an toàn.
+    const queue = [...rows];
+    await Promise.all(Array.from({ length: 4 }, async () => { for (let f = queue.shift(); f; f = queue.shift()) await moveOne(f); }));
     const left = await db(c).first<{ n: number }>('SELECT COUNT(*) AS n FROM files WHERE storage <> ?', [target.kind]);
     if (moved) await log(c, 'chuyển', 'file sang ' + target.kind, null, `${moved} file`);
     return c.json({ moved, errors, remaining: left?.n ?? 0, target: target.kind });
