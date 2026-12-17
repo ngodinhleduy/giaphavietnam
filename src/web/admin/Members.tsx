@@ -150,13 +150,13 @@ export function MembersAdmin() {
 type Form = {
   full_name: string; alias: string; gender: 'male' | 'female'; father_id: number | null; mother_id: number | null;
   birth_order: string; is_blood: boolean; is_deceased: boolean; birth_date: string; death_date: string;
-  death_lunar_day: string; death_lunar_month: string; branch: string; hometown: string; origin_place: string; occupation: string;
+  death_lunar_day: string; death_lunar_month: string; branch: string; hometown: string; origin_place: string; birth_father: string; birth_mother: string; occupation: string;
   burial_place: string; burial_map: string; bio: string; photo_file_id: number | null; photo_original_file_id: number | null; generation: string;
   is_hidden: boolean; title_role: string; child_type: string;
 };
 const EMPTY: Form = {
   full_name: '', alias: '', gender: 'male', father_id: null, mother_id: null, birth_order: '', is_blood: true,
-  is_deceased: false, birth_date: '', death_date: '', death_lunar_day: '', death_lunar_month: '', branch: '', hometown: '', origin_place: '',
+  is_deceased: false, birth_date: '', death_date: '', death_lunar_day: '', death_lunar_month: '', branch: '', hometown: '', origin_place: '', birth_father: '', birth_mother: '',
   occupation: '', burial_place: '', burial_map: '', bio: '', photo_file_id: null, photo_original_file_id: null, generation: '',
   is_hidden: false, title_role: '', child_type: 'biological',
 };
@@ -206,7 +206,7 @@ export function MemberForm() {
         full_name: d.full_name, alias: s(d.alias), gender: d.gender, father_id: d.father_id, mother_id: d.mother_id,
         birth_order: s(d.birth_order), is_blood: !!d.is_blood, is_deceased: !!d.is_deceased, birth_date: s(d.birth_date),
         death_date: s(d.death_date), death_lunar_day: s(d.death_lunar_day), death_lunar_month: s(d.death_lunar_month),
-        branch: s(d.branch), hometown: s(d.hometown), origin_place: s(d.origin_place), occupation: s(d.occupation), burial_place: s(d.burial_place), burial_map: s(d.burial_map),
+        branch: s(d.branch), hometown: s(d.hometown), origin_place: s(d.origin_place), birth_father: s(d.birth_father), birth_mother: s(d.birth_mother), occupation: s(d.occupation), burial_place: s(d.burial_place), burial_map: s(d.burial_map),
         bio: s(d.bio), photo_file_id: d.photo_file_id, photo_original_file_id: d.photo_original_file_id ?? null, generation: s(d.generation),
         is_hidden: !!d.is_hidden, title_role: s(d.title_role), child_type: d.child_type || 'biological',
       };
@@ -228,7 +228,10 @@ export function MemberForm() {
   const self = isNew ? null : Number(id);
   const branches = useMemo(() => [...new Set(members.map((m) => m.branch).filter(Boolean))] as string[], [members]);
   const father = members.find((m) => m.id === f.father_id);
-  const hasExtra = !!(f.alias || f.branch || f.hometown || f.origin_place || f.occupation || !f.is_blood || f.is_hidden || f.title_role || f.child_type !== 'biological');
+  const inlawLabel = f.gender === 'female' ? 'Con dâu' : 'Con rể';
+  // Dâu, rể chưa nối với ai trong phả: ghi họ tên cha mẹ ruột bằng chữ thay cho ô chọn thành viên
+  const inlawPlain = !f.is_blood && !f.father_id && !f.mother_id;
+  const hasExtra = !!(f.alias || f.branch || f.hometown || f.origin_place || f.occupation || f.is_hidden || f.title_role || f.child_type !== 'biological');
 
   // Ngày âm ứng với ngày mất (khi ngày mất có đủ ngày tháng năm), để nhắc nếu ngày giỗ đang chọn khác đi
   const deathLunar = (() => {
@@ -341,6 +344,11 @@ export function MemberForm() {
                 <Segmented id="g" label="Giới tính" value={f.gender} onChange={(v) => set('gender', v)}
                   options={[{ value: 'male', label: 'Nam' }, { value: 'female', label: 'Nữ' }]} />
               </Field>
+              <Field label="Quan hệ với dòng họ" htmlFor="bl"
+                hint={f.is_blood ? 'Con cháu mang huyết thống dòng họ. Nối với cha mẹ trong phả để xếp đúng đời.' : `${inlawLabel} đến từ họ khác: hiện cạnh ${f.gender === 'female' ? 'chồng' : 'vợ'} trên cây với nền xám nhạt, không nối với cha mẹ trong phả.`}>
+                <Segmented id="bl" label="Quan hệ với dòng họ" value={f.is_blood ? 'blood' : 'inlaw'} onChange={(v) => set('is_blood', v === 'blood')}
+                  options={[{ value: 'blood', label: 'Người trong họ' }, { value: 'inlaw', label: inlawLabel }]} />
+              </Field>
               <Field label="Tình trạng" htmlFor="st">
                 <Segmented id="st" label="Tình trạng" value={f.is_deceased ? 'dead' : 'alive'} onChange={(v) => set('is_deceased', v === 'dead')}
                   options={[{ value: 'alive', label: 'Còn sống' }, { value: 'dead', label: 'Đã mất' }]} />
@@ -383,7 +391,25 @@ export function MemberForm() {
             </Section>
           )}
 
+          {/* Dâu, rể: cha mẹ ruột không thuộc gia phả này, chỉ ghi họ tên. Người trong họ: chọn cha mẹ là thành viên trong phả. */}
+          {inlawPlain ? (
+            <Section title="Cha mẹ ruột" hint={`Cha mẹ của ${inlawLabel.toLowerCase()} thuộc họ khác nên chỉ ghi họ tên để lưu thông tin. Không tạo thành viên mới và không hiện trên cây phả hệ.`}>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <Field label="Họ tên cha" htmlFor="bf" optional>
+                  <Input id="bf" value={f.birth_father} onChange={(e) => set('birth_father', e.target.value)} maxLength={200} autoComplete="off" />
+                </Field>
+                <Field label="Họ tên mẹ" htmlFor="bmo" optional>
+                  <Input id="bmo" value={f.birth_mother} onChange={(e) => set('birth_mother', e.target.value)} maxLength={200} autoComplete="off" />
+                </Field>
+              </div>
+            </Section>
+          ) : (
           <Section title="Cha mẹ" hint="Gõ tên để tìm. Chưa có trong phả thì chọn “Thêm mới” ở cuối danh sách. Đời được tính tự động.">
+            {!f.is_blood && (
+              <p className="mb-4 rounded-lg bg-warning-soft px-3 py-2 text-sm text-warning">
+                {inlawLabel} này đang được nối với cha mẹ là thành viên trong phả. Nếu cha mẹ thuộc họ khác, hãy gỡ hai ô dưới đây; khi đó form sẽ chuyển sang ghi họ tên cha mẹ ruột.
+              </p>
+            )}
             <div className="grid gap-4 sm:grid-cols-2">
               <Field label="Cha" htmlFor="fa">
                 <MemberPicker id="fa" members={members} value={f.father_id} onChange={(v) => set('father_id', v)}
@@ -395,12 +421,14 @@ export function MemberForm() {
                   filter={(m) => m.gender === 'female' && m.id !== self} createLabel="Thêm mẹ mới"
                   onCreate={(name) => setQuick({ role: 'mother', name })} editHref={(i) => `/admin/members/${i}`} />
               </Field>
-              <Field label="Thứ tự trong anh chị em" htmlFor="bo" hint="Dùng để xếp anh em và tính vai trên dưới khi tra xưng hô.">
-                <Select id="bo" value={f.birth_order} onChange={(e) => set('birth_order', e.target.value)}>
-                  <option value="">Chưa rõ</option>
-                  {Array.from({ length: 15 }, (_, i) => <option key={i} value={i + 1}>{ORDER_LABEL(i + 1)}</option>)}
-                </Select>
-              </Field>
+              {f.is_blood && (
+                <Field label="Thứ tự trong anh chị em" htmlFor="bo" hint="Dùng để xếp anh em và tính vai trên dưới khi tra xưng hô.">
+                  <Select id="bo" value={f.birth_order} onChange={(e) => set('birth_order', e.target.value)}>
+                    <option value="">Chưa rõ</option>
+                    {Array.from({ length: 15 }, (_, i) => <option key={i} value={i + 1}>{ORDER_LABEL(i + 1)}</option>)}
+                  </Select>
+                </Field>
+              )}
               {!f.father_id && !f.mother_id && f.is_blood && (
                 <Field label="Đời thứ" htmlFor="gen" hint="Chỉ nhập cho thủy tổ hoặc người chưa rõ cha mẹ. Người có cha mẹ được tính tự động.">
                   <Input id="gen" type="number" inputMode="numeric" min={1} value={f.generation} onChange={(e) => set('generation', e.target.value)} />
@@ -408,6 +436,7 @@ export function MemberForm() {
               )}
             </div>
           </Section>
+          )}
 
           <Section title="Tiểu sử" hint="Công trạng, học vị, chức tước, giai thoại... Có thể chèn ảnh và liên kết.">
             <Suspense fallback={<div className="h-60 rounded-lg border border-line-strong bg-surface animate-pulse" />}>
@@ -428,20 +457,25 @@ export function MemberForm() {
               <Field label="Tên khác" htmlFor="al" hint="Tên tự, tên húy, thụy hiệu hoặc tên thường gọi.">
                 <Input id="al" value={f.alias} onChange={(e) => set('alias', e.target.value)} />
               </Field>
-              <Field label="Chi / nhánh" htmlFor="br" hint={branches.length ? 'Chọn chi đã có hoặc gõ tên mới.' : undefined}>
-                <Input id="br" list="branch-list" value={f.branch} onChange={(e) => set('branch', e.target.value)} />
-                <datalist id="branch-list">{branches.map((b) => <option key={b} value={b} />)}</datalist>
-              </Field>
+              {/* Chi và loại con chỉ có nghĩa với người trong họ: dâu, rể theo chi của vợ hoặc chồng */}
+              {f.is_blood && (
+                <Field label="Chi / nhánh" htmlFor="br" hint={branches.length ? 'Chọn chi đã có hoặc gõ tên mới.' : undefined}>
+                  <Input id="br" list="branch-list" value={f.branch} onChange={(e) => set('branch', e.target.value)} />
+                  <datalist id="branch-list">{branches.map((b) => <option key={b} value={b} />)}</datalist>
+                </Field>
+              )}
               <Field label="Chức danh, vai vế" htmlFor="tr" hint="Ví dụ: Cụ Tổ, Trưởng chi, Mệ Đích.">
                 <Input id="tr" value={f.title_role} onChange={(e) => set('title_role', e.target.value)} />
               </Field>
-              <Field label="Quan hệ với cha mẹ" htmlFor="ct">
-                <Select id="ct" value={f.child_type} onChange={(e) => set('child_type', e.target.value)}>
-                  <option value="biological">Con ruột</option>
-                  <option value="adopted">Con nuôi</option>
-                  <option value="out_of_wedlock">Con ngoài giá thú</option>
-                </Select>
-              </Field>
+              {f.is_blood && (
+                <Field label="Quan hệ với cha mẹ" htmlFor="ct">
+                  <Select id="ct" value={f.child_type} onChange={(e) => set('child_type', e.target.value)}>
+                    <option value="biological">Con ruột</option>
+                    <option value="adopted">Con nuôi</option>
+                    <option value="out_of_wedlock">Con ngoài giá thú</option>
+                  </Select>
+                </Field>
+              )}
               {/* Dâu, rể đến từ họ khác nên ghi thêm quê quán. Người trong họ chung gốc quê, chỉ cần nơi đang ở. */}
               {!f.is_blood && (
                 <Field label="Quê quán" htmlFor="op" hint="Quê gốc bên nhà đẻ của con dâu, con rể.">
@@ -453,10 +487,6 @@ export function MemberForm() {
               </Field>
               <Field label="Nghề nghiệp" htmlFor="oc"><Input id="oc" value={f.occupation} onChange={(e) => set('occupation', e.target.value)} /></Field>
               <div className="sm:col-span-2 pt-1">
-                <Switch label="Mang huyết thống dòng họ" checked={f.is_blood} onChange={(v) => set('is_blood', v)}
-                  description="Tắt với con dâu, con rể. Người không mang huyết thống hiện cạnh vợ/chồng trên cây, nền xám nhạt." />
-              </div>
-              <div className="sm:col-span-2">
                 <Switch label="Ẩn trên website" checked={f.is_hidden} onChange={(v) => set('is_hidden', v)}
                   description="Con cháu xem trang sẽ không thấy người này trên phả đồ, danh sách và lịch giỗ. Người quản trị vẫn thấy, viền nét đứt." />
               </div>

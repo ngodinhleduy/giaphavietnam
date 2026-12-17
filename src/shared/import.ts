@@ -24,6 +24,8 @@ export const IMPORT_FIELDS = [
   { key: 'is_blood', label: 'Huyết thống', aliases: ['huyet thong', 'trong ho', 'isfamily'] },
   { key: 'branch', label: 'Chi', aliases: ['chi', 'nhanh', 'chi nhanh'] },
   // Quê quán chỉ dùng cho dâu, rể. File cũ không có cột Địa chỉ thường trú thì cột Quê quán của người trong họ được hiểu là địa chỉ (xem buildPlan).
+  { key: 'birth_father', label: 'Cha ruột (dâu, rể)', aliases: ['cha ruot dau re', 'cha ruot', 'bo ruot', 'than phu'] },
+  { key: 'birth_mother', label: 'Mẹ ruột (dâu, rể)', aliases: ['me ruot dau re', 'me ruot', 'than mau'] },
   { key: 'origin_place', label: 'Quê quán', aliases: ['que quan', 'que', 'nguyen quan'] },
   { key: 'hometown', label: 'Địa chỉ thường trú', aliases: ['dia chi thuong tru', 'dia chi', 'thuong tru', 'noi o'] },
   { key: 'burial_place', label: 'Nơi an táng', aliases: ['noi an tang', 'mo phan', 'an tang'] },
@@ -145,7 +147,7 @@ type ImportItem = {
   father_ref: string | null; mother_ref: string | null;
   alias: string | null; birth_order: number | null; birth_date: string | null; death_date: string | null;
   death_lunar_day: number | null; death_lunar_month: number | null; is_deceased: 0 | 1; is_blood: 0 | 1;
-  branch: string | null; origin_place: string | null; hometown: string | null; burial_place: string | null; occupation: string | null;
+  branch: string | null; origin_place: string | null; birth_father: string | null; birth_mother: string | null; hometown: string | null; burial_place: string | null; occupation: string | null;
   title_role: string | null; child_type: string; is_hidden: 0 | 1; bio: string | null;
 };
 export type Note = { line: number; name: string; text: string };
@@ -209,7 +211,7 @@ export function buildPlan(rows: Cell[][], map: Mapping, existing: Existing[], op
       death_lunar_day: lunar?.day ?? null, death_lunar_month: lunar?.month ?? null,
       is_deceased: dead ?? !!(death || lunar) ? 1 : 0,
       is_blood: 1, blood_given: parseBlood(cell(r, 'is_blood')),
-      branch: str(r, 'branch'), origin_place: str(r, 'origin_place'), hometown: str(r, 'hometown'), burial_place: str(r, 'burial_place'),
+      branch: str(r, 'branch'), origin_place: str(r, 'origin_place'), birth_father: str(r, 'birth_father'), birth_mother: str(r, 'birth_mother'), hometown: str(r, 'hometown'), burial_place: str(r, 'burial_place'),
       occupation: str(r, 'occupation'), title_role: str(r, 'title_role'), child_type: parseChildType(cell(r, 'child_type')),
       is_hidden: bool(cell(r, 'is_hidden')) ? 1 : 0, bio: str(r, 'bio'),
     });
@@ -420,7 +422,7 @@ export function buildPlan(rows: Cell[][], map: Mapping, existing: Existing[], op
 /** Các cột của file mẫu và file xuất. Nhập lại file xuất sẽ cho đúng cây ban đầu. */
 export const EXPORT_COLUMNS = [
   'Mã', 'Họ tên', 'Tên khác', 'Giới tính', 'Đời', 'Mã cha', 'Mã mẹ', 'Mã vợ/chồng', 'Con thứ', 'Ngày sinh', 'Ngày mất',
-  'Ngày giỗ (âm lịch)', 'Đã mất', 'Huyết thống', 'Chi', 'Quê quán', 'Địa chỉ thường trú', 'Nơi an táng', 'Nghề nghiệp', 'Chức danh', 'Loại con', 'Ẩn trên website',
+  'Ngày giỗ (âm lịch)', 'Đã mất', 'Huyết thống', 'Chi', 'Quê quán', 'Địa chỉ thường trú', 'Nơi an táng', 'Nghề nghiệp', 'Chức danh', 'Loại con', 'Ẩn trên website', 'Cha ruột (dâu, rể)', 'Mẹ ruột (dâu, rể)',
 ] as const;
 
 export function exportRows(members: any[], marriages: { husband_id: number; wife_id: number; order_no: number }[]): (string | number)[][] {
@@ -434,6 +436,6 @@ export function exportRows(members: any[], marriages: { husband_id: number; wife
     (sp.get(m.id) ?? []).join('; '), m.birth_order ?? '', dmy(m.birth_date), dmy(m.death_date),
     m.death_lunar_day ? `${m.death_lunar_day}/${m.death_lunar_month}` : '', m.is_deceased ? 'Có' : '', m.is_blood ? 'Có' : 'Dâu/rể',
     m.branch ?? '', m.origin_place ?? '', m.hometown ?? '', m.burial_place ?? '', m.occupation ?? '', m.title_role ?? '',
-    m.child_type === 'adopted' ? 'Con nuôi' : m.child_type === 'out_of_wedlock' ? 'Con ngoài giá thú' : '', m.is_hidden ? 'Có' : '',
+    m.child_type === 'adopted' ? 'Con nuôi' : m.child_type === 'out_of_wedlock' ? 'Con ngoài giá thú' : '', m.is_hidden ? 'Có' : '', m.birth_father ?? '', m.birth_mother ?? '',
   ]);
 }

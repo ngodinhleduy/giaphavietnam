@@ -39,6 +39,9 @@ export interface MemberDetail extends MemberBrief {
   hometown: string | null;
   /** Quê quán, chỉ có ở dâu và rể */
   origin_place?: string | null;
+  /** Họ tên cha mẹ ruột của dâu, rể: chỉ là chữ, không nối vào cây */
+  birth_father?: string | null;
+  birth_mother?: string | null;
   occupation: string | null;
   bio: string | null;
   father: MemberBrief | null;

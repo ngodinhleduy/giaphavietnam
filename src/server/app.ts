@@ -37,7 +37,7 @@ const FILE_SETTINGS = ['logo_file_id', 'banner_file_id', 'intro_image_file_id', 
 const MEMBER_FIELDS = [
   'full_name', 'alias', 'gender', 'generation', 'father_id', 'mother_id', 'birth_order', 'is_blood',
   'is_deceased', 'birth_date', 'death_date', 'death_lunar_day', 'death_lunar_month', 'burial_place',
-  'hometown', 'occupation', 'branch', 'bio', 'photo_file_id', 'is_hidden', 'title_role', 'child_type', 'burial_map', 'photo_original_file_id', 'origin_place',
+  'hometown', 'occupation', 'branch', 'bio', 'photo_file_id', 'is_hidden', 'title_role', 'child_type', 'burial_map', 'photo_original_file_id', 'origin_place', 'birth_father', 'birth_mother',
 ] as const;
 const CHILD_TYPES = ['biological', 'adopted', 'out_of_wedlock'];
 // Chuẩn hóa ba trường mới để không ghi NULL vào cột NOT NULL
@@ -47,8 +47,17 @@ const normMember = (b: any) => ({
   child_type: CHILD_TYPES.includes(b.child_type) ? b.child_type : 'biological',
   title_role: String(b.title_role ?? '').trim() || null,
   burial_map: cleanMapInput(b.burial_map) || null,
-  // Quê quán chỉ ghi cho dâu, rể. Người trong họ chung một gốc quê nên chỉ có địa chỉ thường trú (cột hometown).
-  origin_place: Number(b.is_blood) === 0 || b.is_blood === false ? String(b.origin_place ?? '').trim().slice(0, 200) || null : null,
+  // Dâu, rể đến từ họ khác: quê quán và họ tên cha mẹ ruột chỉ là chữ ghi trong hồ sơ, không nối vào cây.
+  // Người trong họ thì cha mẹ là thành viên trong phả (father_id, mother_id) và chung một gốc quê, nên ba cột này để trống.
+  ...(() => {
+    const inlaw = Number(b.is_blood) === 0 || b.is_blood === false;
+    const txt = (v: unknown) => (inlaw ? String(v ?? '').trim().slice(0, 200) || null : null);
+    return {
+      origin_place: txt(b.origin_place), birth_father: txt(b.birth_father), birth_mother: txt(b.birth_mother),
+      // Con nuôi, con ngoài giá thú là quan hệ với cha mẹ trong phả, không áp dụng cho dâu, rể
+      ...(inlaw ? { child_type: 'biological' } : {}),
+    };
+  })(),
   // Ảnh gốc chỉ có nghĩa khi còn ảnh chân dung
   photo_original_file_id: Number(b.photo_file_id) > 0 && Number(b.photo_original_file_id) > 0 ? Number(b.photo_original_file_id) : null,
 });

@@ -99,7 +99,7 @@ export function maskLiving<T extends Record<string, any>>(m: T): T {
   const out: Record<string, any> = { ...m };
   if (typeof out.birth_date === 'string' && out.birth_date.length > 4) out.birth_date = out.birth_date.slice(0, 4);
   if ('hometown' in out) out.hometown = null;
-  if ('origin_place' in out) out.origin_place = null;
+  for (const k of ['origin_place', 'birth_father', 'birth_mother']) if (k in out) out[k] = null;
   if ('occupation' in out) out.occupation = null;
   return out as T;
 }

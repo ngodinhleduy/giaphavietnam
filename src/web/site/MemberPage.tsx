@@ -34,6 +34,8 @@ export function MemberPage() {
     ['Ngày sinh', formatDate(m.birth_date), lunarNote(m.birth_date)],
     ['Ngày mất', m.is_deceased ? formatDate(m.death_date) || 'Không rõ' : null, lunarNote(m.death_date)],
     ['Ngày giỗ', m.death_lunar_day ? `${m.death_lunar_day}/${m.death_lunar_month} âm lịch` : null, m.death_lunar_day ? 'Hằng năm' : undefined],
+    ['Cha ruột', m.is_blood ? null : m.birth_father],
+    ['Mẹ ruột', m.is_blood ? null : m.birth_mother],
     ['Quê quán', m.is_blood ? null : m.origin_place],
     ['Địa chỉ thường trú', m.hometown],
     ['Nghề nghiệp', m.occupation],
