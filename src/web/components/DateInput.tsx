@@ -288,7 +288,7 @@ export function LunarDayMonth({ id, day, month, onChange }: {
         <option value="">Ngày</option>
         {Array.from({ length: 30 }, (_, i) => <option key={i} value={i + 1}>{i < 10 ? `Mùng ${i + 1}` : i + 1}</option>)}
       </Select>
-            <Select aria-label="Tháng" value={month} onChange={(e) => onChange(day, e.target.value)} className="w-auto flex-1 sm:flex-none sm:w-32">
+            <Select aria-label="Tháng" value={month} onChange={(e) => onChange(day, e.target.value)} className="w-auto flex-1 sm:flex-none sm:w-44">
         <option value="">Tháng</option>
         {LUNAR_MONTHS.map((n, i) => <option key={i} value={i + 1}>Tháng {n}</option>)}
       </Select>

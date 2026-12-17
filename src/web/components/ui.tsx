@@ -90,7 +90,7 @@ export function Textarea({ className, ...p }: TextareaHTMLAttributes<HTMLTextAre
 }
 export function Select({ className, children, ...p }: SelectHTMLAttributes<HTMLSelectElement>) {
   return (
-    <select className={cx(inputCls, 'pr-8 appearance-none bg-[url("data:image/svg+xml,%3Csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20viewBox=%270%200%2020%2020%27%20fill=%27%2357534e%27%3E%3Cpath%20d=%27M5.5%207.5l4.5%204.5%204.5-4.5%27%20stroke=%27%2357534e%27%20stroke-width=%271.5%27%20fill=%27none%27/%3E%3C/svg%3E")] bg-[length:18px] bg-[right_10px_center] bg-no-repeat', withW(className))} {...p}>
+    <select className={cx(inputCls, withW(className))} {...p}>
       {children}
     </select>
   );
@@ -543,7 +543,7 @@ export function Pagination({ page, size, total, onPage, onSize, unit = 'dòng' }
       <div className="flex items-center gap-2">
         <label htmlFor={uid}>Hiển thị</label>
         <select id={uid} value={size} onChange={(e) => { onSize(Number(e.target.value)); onPage(0); }}
-          className="h-8 pointer-coarse:h-10 pl-2 pr-1 rounded-md border border-line-strong bg-surface text-ink tabular-nums cursor-pointer hover:border-accent">
+          className="h-8 pointer-coarse:h-10 rounded-md border border-line-strong bg-surface text-ink tabular-nums cursor-pointer hover:border-accent">
           {PAGE_SIZES.map((n) => <option key={n} value={n}>{n}</option>)}
         </select>
         <span>{unit} mỗi trang</span>

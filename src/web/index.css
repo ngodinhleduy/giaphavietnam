@@ -280,3 +280,16 @@ html {
   .gp-savebar::after { content: ''; position: absolute; left: 0; right: 0; top: 100%; height: 12rem; background: var(--color-surface); }
 }
 .gp-savebar-fixed::after { content: ''; position: absolute; left: 0; right: 0; top: 100%; height: 12rem; background: var(--color-surface); }
+
+/* Mọi ô chọn (select) dùng chung một mũi tên và một khoảng đệm, đặt ngoài @layer để không lớp tiện ích nào ghi đè được.
+   Trước đây mỗi nơi tự đặt padding nên có chỗ chữ dính viền, có chỗ dính mũi tên. */
+select:not([multiple]):not([size]) {
+  appearance: none;
+  -webkit-appearance: none;
+  padding-inline: 0.75rem 2.25rem;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%2357534e' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5.5 7.75 10 12.25l4.5-4.5'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 0.625rem center;
+  background-size: 1.125rem;
+  text-overflow: ellipsis;
+}
