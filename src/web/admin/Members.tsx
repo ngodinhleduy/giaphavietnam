@@ -344,14 +344,16 @@ export function MemberForm() {
                 <Segmented id="g" label="Giới tính" value={f.gender} onChange={(v) => set('gender', v)}
                   options={[{ value: 'male', label: 'Nam' }, { value: 'female', label: 'Nữ' }]} />
               </Field>
-              <Field label="Quan hệ với dòng họ" htmlFor="bl"
-                hint={f.is_blood ? 'Con cháu mang huyết thống dòng họ. Nối với cha mẹ trong phả để xếp đúng đời.' : `${inlawLabel} đến từ họ khác: hiện cạnh ${f.gender === 'female' ? 'chồng' : 'vợ'} trên cây với nền xám nhạt, không nối với cha mẹ trong phả.`}>
-                <Segmented id="bl" label="Quan hệ với dòng họ" value={f.is_blood ? 'blood' : 'inlaw'} onChange={(v) => set('is_blood', v === 'blood')}
-                  options={[{ value: 'blood', label: 'Người trong họ' }, { value: 'inlaw', label: inlawLabel }]} />
-              </Field>
               <Field label="Tình trạng" htmlFor="st">
                 <Segmented id="st" label="Tình trạng" value={f.is_deceased ? 'dead' : 'alive'} onChange={(v) => set('is_deceased', v === 'dead')}
                   options={[{ value: 'alive', label: 'Còn sống' }, { value: 'dead', label: 'Đã mất' }]} />
+              </Field>
+              <Field label="Quan hệ với dòng họ" htmlFor="bl"
+                hint={f.is_blood ? 'Con cháu mang huyết thống dòng họ. Nối với cha mẹ trong phả để xếp đúng đời.' : `${inlawLabel} đến từ họ khác: hiện cạnh ${f.gender === 'female' ? 'chồng' : 'vợ'} trên cây với nền xám nhạt, không nối với cha mẹ trong phả.`}>
+                <Select id="bl" value={f.is_blood ? 'blood' : 'inlaw'} onChange={(e) => set('is_blood', e.target.value === 'blood')}>
+                  <option value="blood">Người trong họ</option>
+                  <option value="inlaw">{inlawLabel}</option>
+                </Select>
               </Field>
               <Field label="Ngày sinh" htmlFor="bd" hint="Không rõ ngày thì gõ năm, hoặc chọn “Chỉ biết năm” trong lịch.">
                 <DateInput id="bd" value={f.birth_date} onChange={(v) => set('birth_date', v)} showLunar max={todayIso()} />
@@ -422,6 +424,15 @@ export function MemberForm() {
                   onCreate={(name) => setQuick({ role: 'mother', name })} editHref={(i) => `/admin/members/${i}`} />
               </Field>
               {f.is_blood && (
+                <Field label="Quan hệ với cha mẹ" htmlFor="ct">
+                  <Select id="ct" value={f.child_type} onChange={(e) => set('child_type', e.target.value)}>
+                    <option value="biological">Con ruột</option>
+                    <option value="adopted">Con nuôi</option>
+                    <option value="out_of_wedlock">Con ngoài giá thú</option>
+                  </Select>
+                </Field>
+              )}
+              {f.is_blood && (
                 <Field label="Thứ tự trong anh chị em" htmlFor="bo" hint="Dùng để xếp anh em và tính vai trên dưới khi tra xưng hô.">
                   <Select id="bo" value={f.birth_order} onChange={(e) => set('birth_order', e.target.value)}>
                     <option value="">Chưa rõ</option>
@@ -467,15 +478,6 @@ export function MemberForm() {
               <Field label="Chức danh, vai vế" htmlFor="tr" hint="Ví dụ: Cụ Tổ, Trưởng chi, Mệ Đích.">
                 <Input id="tr" value={f.title_role} onChange={(e) => set('title_role', e.target.value)} />
               </Field>
-              {f.is_blood && (
-                <Field label="Quan hệ với cha mẹ" htmlFor="ct">
-                  <Select id="ct" value={f.child_type} onChange={(e) => set('child_type', e.target.value)}>
-                    <option value="biological">Con ruột</option>
-                    <option value="adopted">Con nuôi</option>
-                    <option value="out_of_wedlock">Con ngoài giá thú</option>
-                  </Select>
-                </Field>
-              )}
               {/* Dâu, rể đến từ họ khác nên ghi thêm quê quán. Người trong họ chung gốc quê, chỉ cần nơi đang ở. */}
               {!f.is_blood && (
                 <Field label="Quê quán" htmlFor="op" hint="Quê gốc bên nhà đẻ của con dâu, con rể.">

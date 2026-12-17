@@ -5,9 +5,9 @@ import type { Marriage, MemberBrief } from '../lib/types.ts';
 import { lifespan } from '../lib/format.ts';
 import { fold } from '../../shared/slug.ts';
 import { Container, useSite } from './SiteLayout.tsx';
-import { DEAD, FamilyTree, TreeControls, useTreeModel, type FamilyTreeHandle, type TreeOptions } from '../components/FamilyTree.tsx';
+import { DEAD, FamilyTree, TreeControls, useTreeModel, type FamilyTreeHandle, type TreeDir, type TreeOptions } from '../components/FamilyTree.tsx';
 import {
-  Avatar, Badge, Button, Checkbox, PasswordInput, rankByName, SearchInput, EmptyState, ErrorState, Field, Loading, MemberPicker, PageHeader, Select, cx, useFullscreen, useSessionState,
+  Avatar, Badge, Button, Checkbox, PasswordInput, rankByName, SearchInput, Segmented, EmptyState, ErrorState, Field, Loading, MemberPicker, PageHeader, Select, cx, useFullscreen, useSessionState,
 } from '../components/ui.tsx';
 
 type TreeData = { members: MemberBrief[]; marriages: Marriage[] };
@@ -70,6 +70,7 @@ function TreeView({ data, locked, onLock }: { data: TreeData; locked: boolean; o
   const model = useTreeModel(data.members, data.marriages);
   const ref = useRef<FamilyTreeHandle>(null);
   const fs = useFullscreen(() => ref.current?.fit());
+  const [dir, setDir] = useSessionState<TreeDir>('tree-dir', 'down');
   const [params, setParams] = useSearchParams();
   const tab = params.get('tab') ?? 'tree';
   const maxGenAll = Math.max(1, ...data.members.map((m) => m.generation ?? 1));
@@ -173,6 +174,8 @@ function TreeView({ data, locked, onLock }: { data: TreeData; locked: boolean; o
             <Checkbox label="Ẩn vợ/chồng" checked={opt.hideSpouses} onChange={(v) => setOpt((o) => ({ ...o, hideSpouses: v }))} />
             <Checkbox label="Nối con theo cặp vợ chồng" checked={opt.coupleLines} onChange={(v) => setOpt((o) => ({ ...o, coupleLines: v }))} />
             <div className="w-full md:w-auto md:ml-auto flex gap-2 pt-2 md:pt-0">
+              <Segmented label="Kiểu xem cây" value={dir} onChange={setDir}
+                options={[{ value: 'down', label: 'Dọc' }, { value: 'right', label: 'Ngang' }]} />
               <ExportMenu onPng={async () => { const b = await ref.current?.exportPng(); if (b) download(b, 'pha-do.png'); }}
                 onSvg={() => { const s = ref.current?.exportSvg(); if (s) download(new Blob([s], { type: 'image/svg+xml' }), 'pha-do.svg'); }} />
             </div>
@@ -180,7 +183,7 @@ function TreeView({ data, locked, onLock }: { data: TreeData; locked: boolean; o
           </div>
 
           <div className={cx('relative h-[calc(100dvh-18.5rem)] min-h-[400px] md:h-[72vh] md:min-h-[520px] 2xl:h-[78vh] -mx-4 sm:mx-0 rounded-none sm:rounded-xl border-y sm:border border-line bg-[radial-gradient(circle,#e5e0d8_1px,transparent_1px)] [background-size:20px_20px] overflow-hidden', fs.className)}>
-            <FamilyTree ref={ref} model={model} options={opt} lines={site.tree_lines} selectedId={selected} highlight={highlight}
+            <FamilyTree ref={ref} model={model} options={opt} lines={site.tree_lines} dir={dir} selectedId={selected} highlight={highlight}
               onSelect={setSelected}
               onToggle={(id) => setOpt((o) => {
                 const c = new Set(o.collapsed);

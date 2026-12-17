@@ -8,17 +8,30 @@ import { initials, year } from '../lib/format.ts';
 import { Minus, Plus, Scan } from 'lucide-react';
 import { FullscreenButton } from './ui.tsx';
 
-// Thẻ dọc: ảnh ở trên, tên và năm ở dưới. Vợ chồng là các ô liền nhau trong cùng một thẻ (SPOUSE_GAP = 0),
-// nên một cặp chỉ rộng 224px thay cho 406px của kiểu thẻ ngang trước đây: cây hẹp đi gần một nửa.
-const CW = 112;
-const CH = 164;
+// Thẻ dọc: ảnh vuông kín bề ngang ở trên (lề trên, trái, phải bằng nhau), bên dưới là tên, dòng đời và vai, dòng tuổi.
+// Vợ chồng là các ô liền nhau trong cùng một thẻ (SPOUSE_GAP = 0): một cặp rộng 256px thay cho 406px của kiểu thẻ ngang.
+const CW = 128;
 const SPOUSE_GAP = 0;
 const GAP_X = 18;
+/** Lề quanh ảnh, bằng nhau ở ba phía */
+const PAD = 8;
+const PH = CW - PAD * 2;
+const PX = PAD;
+const PY = PAD;
+/** Đường chân chữ của dòng tên đầu tiên, và khoảng cách dòng */
+const NAME_Y = PY + PH + 20;
+const NAME_LH = 16;
+// Đủ chỗ cho tên ba dòng, dòng đời và dòng tuổi
+const CH = NAME_Y + NAME_LH * 2 + 17 + 15 + 10;
 const ROW_H = CH + 64;
-/** Ảnh chân dung trong thẻ */
-const PH = 72;
-const PX = (CW - PH) / 2;
-const PY = 12;
+// Kiểu xem ngang: mỗi đời một cột, cây mọc từ trái sang phải, anh chị em xếp chồng dọc. Thẻ nằm ngang, vợ chồng là các ô chồng lên nhau.
+const RW = 244;
+const RH = 72;
+const GAP_Y = 12;
+const COL_W = RW + 64;
+/** Chiều cao dải tiêu đề đời ở mép trên khi xem ngang */
+const GEN_H = 34;
+export type TreeDir = 'down' | 'right';
 /** Bề rộng cột đời cố định ở mép trái khung phả đồ */
 const GEN_W = 56;
 /** Màu thẻ của người đã mất, dùng chung cho cây và phần chú thích */
@@ -32,9 +45,9 @@ export type TreeOptions = {
   rootId: number | null;
 };
 
-/** rl, rr: ô nằm ở mép trái, mép phải của thẻ (để bo góc phía ngoài). only: thẻ chỉ có một người. */
-type Node = { m: MemberBrief; x: number; y: number; spouse: boolean; hiddenKids: number; hasKids: boolean; rl: boolean; rr: boolean };
-type Unit = { key: string; x: number; y: number; n: number };
+/** c: bốn góc được bo (trên trái, trên phải, dưới phải, dưới trái), tức các góc nằm ở mép ngoài của thẻ */
+type Node = { m: MemberBrief; x: number; y: number; w: number; h: number; spouse: boolean; hiddenKids: number; hasKids: boolean; c: [boolean, boolean, boolean, boolean]; gen: number | null };
+type Unit = { key: string; x: number; y: number; w: number; h: number; n: number };
 type Link = { d: string; key: string };
 
 export function useTreeModel(members: MemberBrief[], marriages: Marriage[]) {
@@ -76,7 +89,8 @@ export function useTreeModel(members: MemberBrief[], marriages: Marriage[]) {
 export type TreeModel = ReturnType<typeof useTreeModel>;
 
 export type TreeLines = 'ortho' | 'curve' | 'straight';
-function layout(model: TreeModel, opt: TreeOptions, lines: TreeLines = 'ortho') {
+function layout(model: TreeModel, opt: TreeOptions, lines: TreeLines = 'ortho', dir: TreeDir = 'down') {
+  if (dir === 'right') return layoutRight(model, opt, lines);
   const nodes: Node[] = [];
   const links: Link[] = [];
   const units: Unit[] = [];
@@ -107,11 +121,12 @@ function layout(model: TreeModel, opt: TreeOptions, lines: TreeLines = 'ortho') 
     const all = model.children.get(id) ?? [];
     const kids = visibleKids(id);
     const sp = shownSpouses(id);
-    nodes.push({ m, x: ux, y, spouse: false, hiddenKids: all.length - kids.length, hasKids: all.length > 0, rl: true, rr: !sp.length });
-    units.push({ key: `u${id}`, x: ux, y, n: sp.length + 1 });
+    nodes.push({ m, x: ux, y, w: CW, h: CH, spouse: false, hiddenKids: all.length - kids.length, hasKids: all.length > 0, c: [true, !sp.length, !sp.length, true], gen: m.generation });
+    units.push({ key: `u${id}`, x: ux, y, w: uw, h: CH, n: sp.length + 1 });
     sp.forEach((sid, i) => {
       const sx = ux + (i + 1) * (CW + SPOUSE_GAP);
-      nodes.push({ m: model.byId.get(sid)!, x: sx, y, spouse: true, hiddenKids: 0, hasKids: false, rl: false, rr: i === sp.length - 1 });
+      const last = i === sp.length - 1;
+      nodes.push({ m: model.byId.get(sid)!, x: sx, y, w: CW, h: CH, spouse: true, hiddenKids: 0, hasKids: false, c: [false, last, last, false], gen: m.generation });
     });
     const kw = kids.reduce((s, k) => s + width.get(k.id)!, 0) + Math.max(0, kids.length - 1) * GAP_X;
     let cx = left + (w - kw) / 2;
@@ -153,14 +168,110 @@ function layout(model: TreeModel, opt: TreeOptions, lines: TreeLines = 'ortho') 
   return { nodes, links, bounds, units };
 }
 
-/** Hình ô của một người: chỉ bo góc ở phía mép ngoài của thẻ, để các ô vợ chồng ghép liền nhau */
-function cellPath(rl: boolean, rr: boolean, inset = 0): string {
-  const r = 6, a = inset, b = CW - inset, t = inset, d = CH - inset;
-  const l = rl ? r : 0, q = rr ? r : 0;
-  return `M${a + l},${t}H${b - q}${q ? `a${q},${q} 0 0 1 ${q},${q}` : ''}V${d - q}${q ? `a${q},${q} 0 0 1 ${-q},${q}` : ''}H${a + l}${l ? `a${l},${l} 0 0 1 ${-l},${-l}` : ''}V${t + l}${l ? `a${l},${l} 0 0 1 ${l},${-l}` : ''}Z`;
+
+/** Xếp theo cột đời: trục sâu là x (mỗi đời một cột), trục dàn anh chị em là y. Cùng thuật toán với layout dọc, đổi trục. */
+function layoutRight(model: TreeModel, opt: TreeOptions, lines: TreeLines) {
+  const nodes: Node[] = [];
+  const links: Link[] = [];
+  const units: Unit[] = [];
+  const height = new Map<number, number>();
+  const visibleKids = (id: number) => {
+    const m = model.byId.get(id)!;
+    if (opt.collapsed.has(id)) return [];
+    if (opt.maxGen && (m.generation ?? 1) >= opt.maxGen) return [];
+    return model.children.get(id) ?? [];
+  };
+  const shownSpouses = (id: number) =>
+    opt.hideSpouses ? [] : (model.spouses.get(id) ?? []).filter((s) => model.spouseOnly.has(s));
+  const unitH = (id: number) => RH * (1 + shownSpouses(id).length);
+  const measure = (id: number): number => {
+    const kids = visibleKids(id);
+    const kh = kids.reduce((s, k) => s + measure(k.id), 0) + Math.max(0, kids.length - 1) * GAP_Y;
+    const h = Math.max(unitH(id), kh);
+    height.set(id, h);
+    return h;
+  };
+  const place = (id: number, top: number, x: number) => {
+    const m = model.byId.get(id)!;
+    const h = height.get(id)!;
+    const uh = unitH(id);
+    const uy = top + (h - uh) / 2;
+    const all = model.children.get(id) ?? [];
+    const kids = visibleKids(id);
+    const sp = shownSpouses(id);
+    nodes.push({ m, x, y: uy, w: RW, h: RH, spouse: false, hiddenKids: all.length - kids.length, hasKids: all.length > 0, c: [true, true, !sp.length, !sp.length], gen: m.generation });
+    units.push({ key: `u${id}`, x, y: uy, w: RW, h: uh, n: sp.length + 1 });
+    sp.forEach((sid, i) => {
+      const last = i === sp.length - 1;
+      nodes.push({ m: model.byId.get(sid)!, x, y: uy + (i + 1) * RH, w: RW, h: RH, spouse: true, hiddenKids: 0, hasKids: false, c: [false, false, last, last], gen: m.generation });
+    });
+    const kh = kids.reduce((s, k) => s + height.get(k.id)!, 0) + Math.max(0, kids.length - 1) * GAP_Y;
+    let cy = top + (h - kh) / 2;
+    const xr = x + RW;
+    const xc = x + COL_W;
+    const midX = xr + (COL_W - RW) / 2;
+    for (const k of kids) {
+      const kh2 = height.get(k.id)!;
+      const childY = cy + (kh2 - unitH(k.id)) / 2 + RH / 2;
+      let ay = uy + RH / 2;
+      if (opt.coupleLines) {
+        const other = k.father_id === id ? k.mother_id : k.father_id;
+        const si = other != null ? sp.indexOf(other) : -1;
+        if (si >= 0) ay = uy + (si + 1) * RH;
+      }
+      links.push({ key: `p${id}-${k.id}`, d: lines === 'curve' ? `M${xr},${ay}C${midX + 6},${ay} ${midX - 6},${childY} ${xc},${childY}`
+        : lines === 'straight' ? `M${xr},${ay}L${xc},${childY}` : `M${xr},${ay}H${midX}V${childY}H${xc}` });
+      place(k.id, cy, xc);
+      cy += kh2 + GAP_Y;
+    }
+  };
+  const roots = opt.rootId && model.byId.has(opt.rootId) ? [model.byId.get(opt.rootId)!] : model.roots;
+  let top = 0;
+  for (const r of roots) {
+    measure(r.id);
+    place(r.id, top, opt.rootId ? 0 : ((r.generation ?? 1) - 1) * COL_W);
+    top += height.get(r.id)! + GAP_Y * 3;
+  }
+  const bounds = nodes.length
+    ? { x0: Math.min(...nodes.map((n) => n.x)), y0: Math.min(...nodes.map((n) => n.y)), x1: Math.max(...nodes.map((n) => n.x)) + RW + 24, y1: Math.max(...nodes.map((n) => n.y + n.h)) }
+    : { x0: 0, y0: 0, x1: 0, y1: 0 };
+  return { nodes, links, bounds, units };
 }
 
-function wrapName(name: string, max = 14): string[] {
+/** Hình ô của một người: chỉ bo các góc nằm ở mép ngoài của thẻ, để các ô vợ chồng ghép liền nhau */
+function cellPath(n: Node, inset = 0): string {
+  const R = 6, a = inset, b = n.w - inset, t = inset, d = n.h - inset;
+  const [tl, tr, br, bl] = n.c.map((on) => (on ? R : 0));
+  const arc = (r: number, dx: number, dy: number) => (r ? `a${r},${r} 0 0 1 ${dx * r},${dy * r}` : '');
+  return `M${a + tl},${t}H${b - tr}${arc(tr, 1, 1)}V${d - br}${arc(br, -1, 1)}H${a + bl}${arc(bl, -1, -1)}V${t + tl}${arc(tl, 1, -1)}Z`;
+}
+
+/** Dòng "Đời 5 | Con ruột": đời của người đó (dâu, rể theo đời của vợ hoặc chồng) và vai trong phả */
+function roleLine(n: Node, hasParent: boolean): string {
+  const m = n.m as MemberBrief & { child_type?: string; title_role?: string | null };
+  const role = n.spouse ? (m.gender === 'female' ? 'Vợ' : 'Chồng')
+    : m.child_type === 'adopted' ? 'Con nuôi'
+    : m.child_type === 'out_of_wedlock' ? 'Ngoài giá thú'
+    : hasParent ? 'Con ruột'
+    : n.gen === 1 ? 'Thủy tổ' : '';
+  return [n.gen ? `Đời ${n.gen}` : '', role].filter(Boolean).join(' · ');
+}
+
+/** Dòng tuổi. Còn sống: "28 tuổi (SN 1998)". Đã mất: "49 tuổi (1920 - 1969)". Thiếu năm nào thì bỏ phần không tính được. */
+function ageLine(m: MemberBrief, thisYear: number): string {
+  const b = parseInt(String(year(m.birth_date) || ''), 10) || null;
+  const d = parseInt(String(year(m.death_date) || ''), 10) || null;
+  if (m.is_deceased) {
+    if (!b && !d) return 'Đã mất';
+    const span = `${b ?? '?'} - ${d ?? '?'}`;
+    return b && d && d >= b ? `${d - b} tuổi (${span})` : `(${span})`;
+  }
+  if (!b) return '';
+  const age = thisYear - b;
+  return age >= 0 && age < 130 ? `${age} tuổi (SN ${b})` : `SN ${b}`;
+}
+
+function wrapName(name: string, max = 16): string[] {
   if (name.length <= max) return [name];
   const words = name.split(/\s+/);
   const lines: string[] = [''];
@@ -192,18 +303,22 @@ export const FamilyTree = forwardRef<FamilyTreeHandle, {
   showPhotos?: boolean;
   /** Kiểu đường nối, lấy từ Cấu hình website > Hiển thị */
   lines?: string;
-}>(function FamilyTree({ model, options, selectedId, highlight, onSelect, onToggle, showPhotos = true, lines }, ref) {
+  /** down: cây mọc xuống, mỗi đời một hàng. right: mỗi đời một cột, cây mọc sang phải. */
+  dir?: TreeDir;
+}>(function FamilyTree({ model, options, selectedId, highlight, onSelect, onToggle, showPhotos = true, lines, dir = 'down' }, ref) {
+  const right = dir === 'right';
   const svgRef = useRef<SVGSVGElement>(null);
   const gRef = useRef<SVGGElement>(null);
   const zoomRef = useRef<ZoomBehavior<SVGSVGElement, unknown> | null>(null);
   const [t, setT] = useState<ZoomTransform>(zoomIdentity);
-  const { nodes, links, bounds, units } = useMemo(() => layout(model, options, lines === 'curve' || lines === 'straight' ? lines : 'ortho'), [model, options, lines]);
-  // Mỗi đời một hàng: nhãn "Đời n" ở lề trái và nền xen kẽ để dễ dò
+  const { nodes, links, bounds, units } = useMemo(() => layout(model, options, lines === 'curve' || lines === 'straight' ? lines : 'ortho', dir), [model, options, lines, dir]);
+  // Mỗi đời một dải (hàng khi xem dọc, cột khi xem ngang): nhãn "Đời n" ghim ở mép và nền xen kẽ để dễ dò
   const rows = useMemo(() => {
     const m = new Map<number, number>();
-    for (const n of nodes) if (!n.spouse && n.m.generation && !m.has(n.y)) m.set(n.y, n.m.generation);
+    for (const n of nodes) { const at = right ? n.x : n.y; if (!n.spouse && n.m.generation && !m.has(at)) m.set(at, n.m.generation); }
     return [...m].map(([y, gen]) => ({ y, gen })).sort((a, b) => a.y - b.y);
-  }, [nodes]);
+  }, [nodes, right]);
+  const thisYear = new Date().getFullYear();
   const pos = useMemo(() => new Map(nodes.filter((n) => !n.spouse || !nodes.some((o) => o.m.id === n.m.id && !o.spouse)).map((n) => [n.m.id, n])), [nodes]);
 
   useEffect(() => {
@@ -240,19 +355,23 @@ export const FamilyTree = forwardRef<FamilyTreeHandle, {
     const svg = svgRef.current;
     if (!svg || !zoomRef.current || !nodes.length) return;
     const { width, height } = svg.getBoundingClientRect();
-    const lead = rows.length ? GEN_W + 64 : 0; // chừa lề trái cho cột đời và cụm nút
-    const bw = bounds.x1 - bounds.x0 + lead;
-    const bh = bounds.y1 - bounds.y0;
+    // Chừa chỗ cho dải đời ghim ở mép (trái khi xem dọc, trên khi xem ngang) và cụm nút điều khiển
+    const leadX = rows.length && !right ? GEN_W + 64 : 64;
+    const leadY = rows.length && right ? GEN_H + 8 : 0;
+    const bw = bounds.x1 - bounds.x0 + leadX;
+    const bh = bounds.y1 - bounds.y0 + leadY;
     const kFit = Math.min(1, (width - 48) / bw, (height - 48) / bh);
     // Không thu nhỏ quá mức đọc được: chữ 13px ở 0,75 còn khoảng 10px, ảnh còn 54px
     const k = Math.max(kFit, width < 640 ? 0.6 : 0.75);
-    let tx = (width - bw * k) / 2 - (bounds.x0 - lead) * k;
-    if (k > kFit) {
-      // Cây lớn hơn khung: canh giữa theo gốc đầu tiên, neo lên trên
-      const root = nodes.find((n) => !n.spouse);
-      if (root) tx = width / 2 - (root.x + CW / 2) * k;
+    const root = nodes.find((n) => !n.spouse);
+    const big = k > kFit;
+    let tx = (width - bw * k) / 2 - (bounds.x0 - leadX) * k;
+    let ty = Math.max(24, (height - bh * k) / 2) - (bounds.y0 - leadY) * k;
+    if (big && root) {
+      // Cây lớn hơn khung: neo vào cụ tổ. Xem dọc thì cụ ở giữa phía trên, xem ngang thì cụ ở mép trái, giữa chiều cao.
+      if (right) { tx = leadX + 16 - root.x * k; ty = bh * k > height ? height / 2 - (root.y + root.h / 2) * k : ty; }
+      else { tx = width / 2 - (root.x + root.w / 2) * k; ty = 24 - bounds.y0 * k; }
     }
-    const ty = (k > kFit ? 24 : Math.max(24, (height - bh * k) / 2)) - bounds.y0 * k;
     select(svg).transition().duration(350).call(zoomRef.current.transform as any, zoomIdentity.translate(tx, ty).scale(k));
   };
 
@@ -265,11 +384,11 @@ export const FamilyTree = forwardRef<FamilyTreeHandle, {
     select(svg)
       .transition()
       .duration(450)
-      .call(zoomRef.current.transform as any, zoomIdentity.translate(width / 2 - (n.x + CW / 2) * k, height / 2 - (n.y + CH / 2) * k).scale(k));
+      .call(zoomRef.current.transform as any, zoomIdentity.translate(width / 2 - (n.x + n.w / 2) * k, height / 2 - (n.y + n.h / 2) * k).scale(k));
   };
 
   // Fit khi đổi gốc / bộ lọc lớn
-  const fitKey = `${options.rootId}|${options.maxGen}|${options.hideSpouses}|${model.roots.length}|${model.byId.size}`;
+  const fitKey = `${options.rootId}|${options.maxGen}|${options.hideSpouses}|${model.roots.length}|${model.byId.size}|${dir}`;
   useEffect(() => {
     const id = requestAnimationFrame(fit);
     return () => cancelAnimationFrame(id);
@@ -278,11 +397,12 @@ export const FamilyTree = forwardRef<FamilyTreeHandle, {
 
   const serialize = (withImages: boolean) => {
     const pad = 32;
-    const lead = 64; // lề trái cho nhãn đời
+    const lead = right ? 0 : 64; // lề trái cho nhãn đời (xem dọc)
+    const top = right ? 28 : 0; // lề trên cho nhãn đời (xem ngang)
     const w = bounds.x1 - bounds.x0 + pad * 2 + lead;
-    const h = bounds.y1 - bounds.y0 + pad * 2;
+    const h = bounds.y1 - bounds.y0 + pad * 2 + top;
     const clone = gRef.current!.cloneNode(true) as SVGGElement;
-    clone.setAttribute('transform', `translate(${pad + lead - bounds.x0},${pad - bounds.y0})`);
+    clone.setAttribute('transform', `translate(${pad + lead - bounds.x0},${pad + top - bounds.y0})`);
     clone.querySelectorAll('[data-noexport]').forEach((el) => el.remove());
     clone.querySelectorAll('[data-exportonly]').forEach((el) => el.removeAttribute('display'));
     if (!withImages) clone.querySelectorAll('image').forEach((el) => el.remove());
@@ -322,14 +442,19 @@ export const FamilyTree = forwardRef<FamilyTreeHandle, {
       <defs>
         <filter id="gp-gray"><feColorMatrix type="saturate" values="0" /></filter>
         <clipPath id="gp-avatar"><rect x={PX} y={PY} width={PH} height={PH} /></clipPath>
+        <clipPath id="gp-avatar-r"><rect x={PAD} y={PAD} width={RH - PAD * 2} height={RH - PAD * 2} /></clipPath>
       </defs>
       <g ref={gRef} transform={t.toString()}>
         <g aria-hidden="true">
           {rows.map((r, i) => (
             <g key={r.y}>
-              {i % 2 === 1 && <rect data-noexport x={bounds.x0 - 20000} y={r.y - (ROW_H - CH) / 2} width={bounds.x1 - bounds.x0 + 40000} height={ROW_H} fill="#f7f7f5" />}
-              {/* Nhãn đời nằm trong cây chỉ dùng khi xuất ảnh. Trên màn hình đã có cột đời cố định ở mép trái. */}
-              <text data-exportonly display="none" x={bounds.x0 - 28} y={r.y + CH / 2 + 4} textAnchor="end" fontSize="12" fontWeight="500" fill="#6b6a66">Đời {r.gen}</text>
+              {i % 2 === 1 && (right
+                ? <rect data-noexport x={r.y - (COL_W - RW) / 2} y={bounds.y0 - 20000} width={COL_W} height={bounds.y1 - bounds.y0 + 40000} fill="#f7f7f5" />
+                : <rect data-noexport x={bounds.x0 - 20000} y={r.y - (ROW_H - CH) / 2} width={bounds.x1 - bounds.x0 + 40000} height={ROW_H} fill="#f7f7f5" />)}
+              {/* Nhãn đời nằm trong cây chỉ dùng khi xuất ảnh. Trên màn hình đã có dải đời ghim ở mép. */}
+              {right
+                ? <text data-exportonly display="none" x={r.y + RW / 2} y={bounds.y0 - 12} textAnchor="middle" fontSize="12" fontWeight="500" fill="#6b6a66">Đời {r.gen}</text>
+                : <text data-exportonly display="none" x={bounds.x0 - 28} y={r.y + CH / 2 + 4} textAnchor="end" fontSize="12" fontWeight="500" fill="#6b6a66">Đời {r.gen}</text>}
             </g>
           ))}
         </g>
@@ -338,48 +463,55 @@ export const FamilyTree = forwardRef<FamilyTreeHandle, {
         </g>
         {/* Nền thẻ: một khung chung cho cả vợ chồng. Vẽ trước các ô để ô tô màu đè lên. */}
         <g aria-hidden="true">
-          {units.map((u) => <rect key={u.key} x={u.x} y={u.y} width={u.n * CW} height={CH} rx="6" fill="#ffffff" />)}
+          {units.map((u) => <rect key={u.key} x={u.x} y={u.y} width={u.w} height={u.h} rx="6" fill="#ffffff" />)}
         </g>
         {nodes.map((n) => {
           const m = n.m;
           const sel = selectedId === m.id;
           const hit = highlight.has(m.id);
-          const lines = wrapName(m.full_name);
-          const yrs = m.is_deceased ? `${year(m.birth_date) || '?'} – ${year(m.death_date) || '?'}` : year(m.birth_date) ? `Sinh ${year(m.birth_date)}` : '';
+          const lines = right ? [m.full_name.length > 23 ? m.full_name.slice(0, 22).trimEnd() + '…' : m.full_name] : wrapName(m.full_name);
+          // Ảnh và chữ: xem dọc thì ảnh trên, chữ canh giữa bên dưới; xem ngang thì ảnh trái, chữ canh trái bên phải
+          const ph = right ? RH - PAD * 2 : PH;
+          const tx = right ? PAD + ph + 10 : CW / 2;
+          const ty = right ? 25 : NAME_Y;
+          const anchor = right ? 'start' : 'middle';
           return (
             <g key={`${n.spouse ? 's' : 'n'}${m.id}`} transform={`translate(${n.x},${n.y})`} role="treeitem"
-              aria-label={`${m.full_name}${yrs ? ', ' + yrs : ''}`} aria-selected={sel} tabIndex={0}
+              aria-label={[m.full_name, roleLine(n, model.primaryParent(m) != null), ageLine(m, thisYear)].filter(Boolean).join(', ')} aria-selected={sel} tabIndex={0}
               className="cursor-pointer outline-none"
               onClick={(e) => { e.stopPropagation(); onSelect(m.id); }}
               onKeyDown={(e) => e.key === 'Enter' && onSelect(m.id)}>
               {/* Người đã mất: cả ô ngả xám, khung ảnh xám đậm, ảnh đen trắng. Người còn sống: ô trắng (dâu, rể: kem nhạt).
                   Khác nhau về độ sáng chứ không chỉ về màu, nên người mù màu vẫn phân biệt được; dòng năm cũng khác ("Sinh 1946" và "1820 – 1890"). */}
-              <path d={cellPath(n.rl, n.rr)} fill={hit ? '#f3e2dc' : m.is_deceased ? DEAD.card : n.spouse ? '#faf6ef' : '#ffffff'} />
+              <path d={cellPath(n)} fill={hit ? '#f3e2dc' : m.is_deceased ? DEAD.card : n.spouse ? '#faf6ef' : '#ffffff'} />
               {showPhotos && m.photo_file_id ? (
-                <image href={fileUrl(m.photo_file_id)} x={PX} y={PY} width={PH} height={PH} clipPath="url(#gp-avatar)"
+                <image href={fileUrl(m.photo_file_id)} x={PX} y={PY} width={ph} height={ph} clipPath={right ? 'url(#gp-avatar-r)' : 'url(#gp-avatar)'}
                   preserveAspectRatio="xMidYMid slice" filter={m.is_deceased ? 'url(#gp-gray)' : undefined} />
               ) : (
                 <>
-                  <rect x={PX} y={PY} width={PH} height={PH} fill={m.is_deceased ? DEAD.frame : '#f3eee4'} />
-                  <text x={CW / 2} y={PY + PH / 2 + 10} textAnchor="middle" fontSize="28" fontWeight="500" fill={m.is_deceased ? '#3d3832' : '#201b17'}
+                  <rect x={PX} y={PY} width={ph} height={ph} fill={m.is_deceased ? DEAD.frame : '#f3eee4'} />
+                  <text x={PX + ph / 2} y={PY + ph / 2 + (right ? 8 : 14)} textAnchor="middle" fontSize={right ? 24 : 40} fontWeight="500" fill={m.is_deceased ? '#3d3832' : '#201b17'}
                     fontFamily="Newsreader, Noto Serif, Georgia, serif">{initials(m.full_name).slice(-1)}</text>
                 </>
               )}
               {/* Khung ảnh: viền đen mảnh, không hoa văn */}
-              <rect x={PX} y={PY} width={PH} height={PH} fill="none" stroke={m.is_deceased ? '#5a554d' : '#141414'} strokeWidth="2" />
-              <text x={CW / 2} y={PY + PH + 19} textAnchor="middle" fontSize="13" fontWeight="600" fill={m.is_deceased ? '#3d3832' : '#201b17'}>
-                {lines.map((l, i) => <tspan key={i} x={CW / 2} dy={i ? 16 : 0}>{l}</tspan>)}
+              <rect x={PX} y={PY} width={ph} height={ph} fill="none" stroke={m.is_deceased ? '#5a554d' : '#141414'} strokeWidth={right ? 1.5 : 2} />
+              <text x={tx} y={ty} textAnchor={anchor} fontSize="13.5" fontWeight="600" fill={m.is_deceased ? '#3d3832' : '#201b17'}>
+                {lines.map((l, i) => <tspan key={i} x={tx} dy={i ? NAME_LH : 0}>{l}</tspan>)}
               </text>
-              <text x={CW / 2} y={PY + PH + 19 + lines.length * 16 + 1} textAnchor="middle" fontSize="11.5" fill={m.is_deceased ? '#4c443c' : '#6b6156'}>
-                {n.spouse ? `${m.gender === 'female' ? 'Vợ' : 'Chồng'}${yrs ? ' · ' : ''}` : ''}{n.spouse ? yrs.replace(' – ', '–') : yrs}
+              <text x={tx} y={ty + (lines.length - 1) * NAME_LH + 17} textAnchor={anchor} fontSize="11.5" fontWeight="500" fill={m.is_deceased ? '#4c443c' : '#4c443c'}>
+                {roleLine(n, model.primaryParent(m) != null)}
+              </text>
+              <text x={tx} y={ty + (lines.length - 1) * NAME_LH + 32} textAnchor={anchor} fontSize="11" fill={m.is_deceased ? '#4c443c' : '#6b6156'}>
+                {ageLine(m, thisYear)}
               </text>
               {/* Viền riêng của ô khi đang chọn, khớp kết quả tìm kiếm, hoặc là người đang ẩn */}
               {(sel || hit || !!m.is_hidden) && (
-                <path d={cellPath(n.rl, n.rr, 1)} fill="none" stroke={sel || hit ? '#a81e24' : '#857a6d'} strokeWidth={sel ? 2.5 : 1.5}
+                <path d={cellPath(n, 1)} fill="none" stroke={sel || hit ? '#a81e24' : '#857a6d'} strokeWidth={sel ? 2.5 : 1.5}
                   strokeDasharray={m.is_hidden && !sel && !hit ? '5 4' : undefined} />
               )}
               {n.hasKids && (
-                <g data-noexport transform={`translate(${CW / 2 - 13},${CH - 4})`}
+                <g data-noexport transform={right ? `translate(${RW - 9},${RH / 2 - 9})` : `translate(${CW / 2 - 13},${CH - 4})`}
                   onClick={(e) => { e.stopPropagation(); onToggle(m.id); }} role="button"
                   aria-label={n.hiddenKids ? `Mở ${n.hiddenKids} người con` : 'Thu gọn nhánh'}>
                   <rect x="-10" y="-8" width="46" height="36" fill="transparent" />
@@ -396,14 +528,30 @@ export const FamilyTree = forwardRef<FamilyTreeHandle, {
         <g aria-hidden="true" fill="none" stroke="#a89d8c" strokeWidth="1" pointerEvents="none">
           {units.map((u) => (
             <g key={u.key}>
-              <rect x={u.x} y={u.y} width={u.n * CW} height={CH} rx="6" />
-              {Array.from({ length: u.n - 1 }, (_, i) => <path key={i} d={`M${u.x + (i + 1) * CW},${u.y + 1}V${u.y + CH - 1}`} stroke="#d8cfbf" />)}
+              <rect x={u.x} y={u.y} width={u.w} height={u.h} rx="6" />
+              {Array.from({ length: u.n - 1 }, (_, i) => <path key={i} stroke="#d8cfbf"
+                d={right ? `M${u.x + 1},${u.y + (i + 1) * RH}H${u.x + u.w - 1}` : `M${u.x + (i + 1) * CW},${u.y + 1}V${u.y + u.h - 1}`} />)}
             </g>
           ))}
         </g>
       </g>
       {/* Cột đời cố định ở mép trái: chỉ trượt theo chiều dọc và co giãn theo mức zoom, nên kéo cây sang ngang vẫn biết đang ở đời nào. */}
-      {rows.length > 0 && (
+      {rows.length > 0 && right && (
+        <g aria-hidden="true" pointerEvents="none">
+          {rows.map((r, i) => {
+            const x = t.applyX(r.y - (COL_W - RW) / 2);
+            const w = COL_W * t.k;
+            return (
+              <g key={r.y}>
+                <rect x={x} y="0" width={w} height={GEN_H} fill={i % 2 ? '#ece5d8' : '#f6f1e8'} />
+                {w >= 28 && <text x={x + w / 2} y={GEN_H / 2 + 4} textAnchor="middle" fontSize="12.5" fontWeight="600" fill="#4c443c">{w < 64 ? r.gen : `Đời ${r.gen}`}</text>}
+              </g>
+            );
+          })}
+          <line x1="-10" y1={GEN_H} x2="100000" y2={GEN_H} stroke="#d3cab9" />
+        </g>
+      )}
+      {rows.length > 0 && !right && (
         <g aria-hidden="true" pointerEvents="none">
           {rows.map((r, i) => {
             const y = t.applyY(r.y - (ROW_H - CH) / 2);
