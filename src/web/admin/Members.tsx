@@ -230,6 +230,7 @@ export function MemberForm() {
   const father = members.find((m) => m.id === f.father_id);
   const inlawLabel = f.gender === 'female' ? 'Con dâu' : 'Con rể';
   // Dâu, rể chưa nối với ai trong phả: ghi họ tên cha mẹ ruột bằng chữ thay cho ô chọn thành viên
+  const hasExtra = !!(f.branch || f.hometown || f.origin_place || f.occupation || f.is_hidden);
   const inlawPlain = !f.is_blood && !f.father_id && !f.mother_id;
 
   // Ngày âm ứng với ngày mất (khi ngày mất có đủ ngày tháng năm), để nhắc nếu ngày giỗ đang chọn khác đi
@@ -439,8 +440,32 @@ export function MemberForm() {
             </div>
           </Section>
 
-          <Section title="Thông tin bổ sung">
-            <div className="grid gap-4">
+          {f.is_deceased && (
+            <Section title="Nơi an nghỉ" icon={<MapPin />} hint="Để con cháu tìm đến viếng. Hiện trong hồ sơ của người này trên trang xem.">
+              <div className="grid gap-4 lg:grid-cols-2 items-start">
+                <Field label="Chi tiết địa chỉ" htmlFor="bp" optional hint="Tên nghĩa trang, khu, hàng, số mộ, hoặc cách đi tới.">
+                  <Textarea id="bp" rows={3} value={f.burial_place} onChange={(e) => set('burial_place', e.target.value)} placeholder="Ví dụ: Nghĩa trang họ Ngô, xứ Đồng Cả, hàng 3 từ cổng vào" />
+                </Field>
+                <MapField id="bm" wide label="Vị trí trên Google Maps" value={f.burial_map} onChange={(v) => set('burial_map', v)} address={f.burial_place} previewTitle="Xem trước bản đồ nơi an nghỉ" />
+              </div>
+            </Section>
+          )}
+
+          <Section title="Tiểu sử" hint="Công trạng, học vị, chức tước, giai thoại... Có thể chèn ảnh và liên kết.">
+            <Suspense fallback={<div className="h-60 rounded-lg border border-line-strong bg-surface animate-pulse" />}>
+              <RichEditor id="bio" value={f.bio} onChange={(v) => set('bio', v)} placeholder="Viết vài dòng về cuộc đời của người này..." />
+            </Suspense>
+          </Section>
+
+          <details open={hasExtra} className="group rounded-xl border border-line bg-surface">
+            <summary className="flex items-center justify-between gap-3 px-4 sm:px-5 min-h-14 cursor-pointer list-none">
+              <span>
+                <span className="block font-semibold text-ink">Thông tin bổ sung</span>
+                <span className="block text-sm text-ink-3">Chi, nghề nghiệp, địa chỉ, ẩn trên website</span>
+              </span>
+              <svg viewBox="0 0 20 20" aria-hidden="true" className="size-5 text-ink-2 transition-transform group-open:rotate-180" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M5 8l5 5 5-5" /></svg>
+            </summary>
+            <div className="px-4 sm:px-5 pb-5 grid gap-4 border-t border-line pt-4">
               {/* Chi và loại con chỉ có nghĩa với người trong họ: dâu, rể theo chi của vợ hoặc chồng */}
               {f.is_blood && (
                 <Field label="Chi / nhánh" htmlFor="br" hint={branches.length ? 'Chọn chi đã có hoặc gõ tên mới.' : undefined}>
@@ -463,25 +488,7 @@ export function MemberForm() {
                   description="Con cháu xem trang sẽ không thấy người này trên phả đồ, danh sách và lịch giỗ. Người quản trị vẫn thấy, viền nét đứt." />
               </div>
             </div>
-          </Section>
-
-          {f.is_deceased && (
-            <Section title="Nơi an nghỉ" icon={<MapPin />} hint="Để con cháu tìm đến viếng. Hiện trong hồ sơ của người này trên trang xem.">
-              <div className="grid gap-4 lg:grid-cols-2 items-start">
-                <Field label="Chi tiết địa chỉ" htmlFor="bp" optional hint="Tên nghĩa trang, khu, hàng, số mộ, hoặc cách đi tới.">
-                  <Textarea id="bp" rows={3} value={f.burial_place} onChange={(e) => set('burial_place', e.target.value)} placeholder="Ví dụ: Nghĩa trang họ Ngô, xứ Đồng Cả, hàng 3 từ cổng vào" />
-                </Field>
-                <MapField id="bm" wide label="Vị trí trên Google Maps" value={f.burial_map} onChange={(v) => set('burial_map', v)} address={f.burial_place} previewTitle="Xem trước bản đồ nơi an nghỉ" />
-              </div>
-            </Section>
-          )}
-
-          <Section title="Tiểu sử" hint="Công trạng, học vị, chức tước, giai thoại... Có thể chèn ảnh và liên kết.">
-            <Suspense fallback={<div className="h-60 rounded-lg border border-line-strong bg-surface animate-pulse" />}>
-              <RichEditor id="bio" value={f.bio} onChange={(v) => set('bio', v)} placeholder="Viết vài dòng về cuộc đời của người này..." />
-            </Suspense>
-          </Section>
-
+          </details>
         </div>
 
         <div className="space-y-4 sm:space-y-6 lg:sticky lg:top-6 self-start min-w-0">
@@ -780,7 +787,7 @@ function SpouseModal({ open, onClose, self, gender, members, nextOrder, onDone }
           <Field label="Chọn người" htmlFor="sp" required><MemberPicker id="sp" members={members} value={pick} onChange={setPick} filter={(m) => m.gender === other} /></Field>
         )}
         <Field label="Thứ tự" htmlFor="so">
-          <Select id="so" value={order} onChange={(e) => setOrder(e.target.value)} className="w-full sm:w-48">
+          <Select id="so" value={order} onChange={(e) => setOrder(e.target.value)} className="w-full">
             {Array.from({ length: 6 }, (_, i) => <option key={i} value={i + 1}>{i === 0 ? `${word === 'vợ' ? 'Vợ' : 'Chồng'} cả` : `${word === 'vợ' ? 'Vợ' : 'Chồng'} thứ ${i + 1}`}</option>)}
           </Select>
         </Field>
