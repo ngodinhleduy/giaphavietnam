@@ -467,7 +467,7 @@ export function MemberForm() {
                 <Field label="Chi tiết địa chỉ" htmlFor="bp" optional hint="Tên nghĩa trang, khu, hàng, số mộ, hoặc cách đi tới.">
                   <Textarea id="bp" rows={3} value={f.burial_place} onChange={(e) => set('burial_place', e.target.value)} placeholder="Ví dụ: Nghĩa trang họ Ngô, xứ Đồng Cả, hàng 3 từ cổng vào" />
                 </Field>
-                <MapField id="bm" label="Vị trí trên Google Maps" value={f.burial_map} onChange={(v) => set('burial_map', v)} address={f.burial_place} previewTitle="Xem trước bản đồ nơi an nghỉ" />
+                <MapField id="bm" wide label="Vị trí trên Google Maps" value={f.burial_map} onChange={(v) => set('burial_map', v)} address={f.burial_place} previewTitle="Xem trước bản đồ nơi an nghỉ" />
               </div>
             </Section>
           )}

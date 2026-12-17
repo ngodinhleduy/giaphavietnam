@@ -458,7 +458,7 @@ export const FamilyTree = forwardRef<FamilyTreeHandle, {
             </g>
           ))}
         </g>
-        <g fill="none" stroke="#8f8e8a" strokeWidth="1">
+        <g fill="none" stroke="#5f5a52" strokeWidth="1.5">
           {links.map((l) => <path key={l.key} d={l.d} />)}
         </g>
         {/* Nền thẻ: một khung chung cho cả vợ chồng. Vẽ trước các ô để ô tô màu đè lên. */}
@@ -510,17 +510,6 @@ export const FamilyTree = forwardRef<FamilyTreeHandle, {
                 <path d={cellPath(n, 1)} fill="none" stroke={sel || hit ? '#a81e24' : '#857a6d'} strokeWidth={sel ? 2.5 : 1.5}
                   strokeDasharray={m.is_hidden && !sel && !hit ? '5 4' : undefined} />
               )}
-              {n.hasKids && (
-                <g data-noexport transform={right ? `translate(${RW - 9},${RH / 2 - 9})` : `translate(${CW / 2 - 13},${CH - 4})`}
-                  onClick={(e) => { e.stopPropagation(); onToggle(m.id); }} role="button"
-                  aria-label={n.hiddenKids ? `Mở ${n.hiddenKids} người con` : 'Thu gọn nhánh'}>
-                  <rect x="-10" y="-8" width="46" height="36" fill="transparent" />
-                  <rect width="26" height="18" rx="4" fill={n.hiddenKids ? '#191919' : '#ffffff'} stroke="#8f8e8a" />
-                  <text x="13" y="13" textAnchor="middle" fontSize="11" fontWeight="600" fill={n.hiddenKids ? '#fff' : '#6b6a66'}>
-                    {n.hiddenKids ? `+${n.hiddenKids}` : '−'}
-                  </text>
-                </g>
-              )}
             </g>
           );
         })}
@@ -534,6 +523,18 @@ export const FamilyTree = forwardRef<FamilyTreeHandle, {
             </g>
           ))}
         </g>
+        {/* Nút mở, thu gọn nhánh: vẽ sau viền thẻ để không bị viền đè lên */}
+        {nodes.filter((n) => n.hasKids).map((n) => (
+          <g key={`t${n.m.id}`} data-noexport className="cursor-pointer" transform={right ? `translate(${n.x + RW - 9},${n.y + RH / 2 - 9})` : `translate(${n.x + CW / 2 - 13},${n.y + CH - 9})`}
+                  onClick={(e) => { e.stopPropagation(); onToggle(n.m.id); }} role="button"
+                  aria-label={n.hiddenKids ? `Mở ${n.hiddenKids} người con` : 'Thu gọn nhánh'}>
+                  <rect x="-10" y="-8" width="46" height="36" fill="transparent" />
+                  <rect width="26" height="18" rx="4" fill={n.hiddenKids ? '#191919' : '#ffffff'} stroke="#5f5a52" />
+                  <text x="13" y="13" textAnchor="middle" fontSize="11" fontWeight="600" fill={n.hiddenKids ? '#fff' : '#6b6a66'}>
+                    {n.hiddenKids ? `+${n.hiddenKids}` : '−'}
+                  </text>
+                </g>
+        ))}
       </g>
       {/* Cột đời cố định ở mép trái: chỉ trượt theo chiều dọc và co giãn theo mức zoom, nên kéo cây sang ngang vẫn biết đang ở đời nào. */}
       {rows.length > 0 && right && (

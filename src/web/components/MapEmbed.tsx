@@ -26,10 +26,12 @@ export function MapView({ value, address, title, className, height = 'h-64' }: {
 }
 
 /** Ô dán vị trí Google Maps kèm bản xem trước. */
-export function MapField({ id, label = 'Vị trí trên Google Maps', value, onChange, address, previewTitle }: {
+export function MapField({ id, label = 'Vị trí trên Google Maps', value, onChange, address, previewTitle, wide }: {
   id: string; label?: string; value: string; onChange: (v: string) => void;
   /** Địa chỉ gõ tay ở ô bên cạnh: dùng để vẽ bản đồ khi ô này trống hoặc là đường dẫn rút gọn */
   address?: string; previewTitle: string;
+  /** Đặt trong lưới 2 cột: ô nhập nằm trong cột của nó, còn bản đồ xem trước trải hết bề ngang lưới */
+  wide?: boolean;
 }) {
   // Bản xem trước đi sau ô nhập nửa giây, để không tải lại bản đồ theo từng ký tự
   const [shown, setShown] = useState({ value, address });
@@ -40,7 +42,7 @@ export function MapField({ id, label = 'Vị trí trên Google Maps', value, onC
   const hasPreview = !!(mapEmbedUrl(shown.value, shown.address) || mapOpenUrl(shown.value, shown.address));
   const short = /goo\.gl/i.test(value);
   return (
-    <div className="grid gap-3">
+    <div className={wide ? 'contents' : 'grid gap-3'}>
       <Field label={label} htmlFor={id} optional
         hint={short && !address?.trim()
           ? 'Đường dẫn rút gọn không hiện được bản đồ ở đây. Hãy điền thêm địa chỉ, hoặc dán mã từ Chia sẻ, Nhúng bản đồ.'
@@ -49,9 +51,11 @@ export function MapField({ id, label = 'Vị trí trên Google Maps', value, onC
           onChange={(e) => onChange(e.target.value)}
           onBlur={() => { const v = cleanMapInput(value); if (v !== value) onChange(v); }} />
       </Field>
+      <div className={wide ? 'col-span-full' : undefined}>
       {hasPreview
-        ? <MapView value={shown.value} address={shown.address} title={previewTitle} height="h-48" />
+        ? <MapView value={shown.value} address={shown.address} title={previewTitle} height={wide ? 'h-72' : 'h-48'} />
         : <p className="flex items-center justify-center gap-2 h-24 rounded-xl border border-dashed border-line-strong text-sm text-ink-2"><MapPin aria-hidden className="size-4" />Bản đồ xem trước hiện ở đây sau khi bạn điền địa chỉ hoặc vị trí.</p>}
+      </div>
     </div>
   );
 }
