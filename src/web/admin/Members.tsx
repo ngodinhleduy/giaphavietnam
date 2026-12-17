@@ -231,7 +231,6 @@ export function MemberForm() {
   const inlawLabel = f.gender === 'female' ? 'Con dâu' : 'Con rể';
   // Dâu, rể chưa nối với ai trong phả: ghi họ tên cha mẹ ruột bằng chữ thay cho ô chọn thành viên
   const inlawPlain = !f.is_blood && !f.father_id && !f.mother_id;
-  const hasExtra = !!(f.alias || f.branch || f.hometown || f.origin_place || f.occupation || f.is_hidden || f.title_role || f.child_type !== 'biological');
 
   // Ngày âm ứng với ngày mất (khi ngày mất có đủ ngày tháng năm), để nhắc nếu ngày giỗ đang chọn khác đi
   const deathLunar = (() => {
@@ -336,24 +335,23 @@ export function MemberForm() {
           {/* ===== Chính ===== */}
           <Section title="Thông tin chính">
             <div className="grid gap-4 sm:grid-cols-2">
-              <Field label="Họ và tên" htmlFor="fn" required error={errors.full_name} className="sm:col-span-2">
+              <Field label="Họ và tên" htmlFor="fn" required error={errors.full_name}>
                 <Input id="fn" value={f.full_name} onChange={(e) => set('full_name', e.target.value)} aria-invalid={!!errors.full_name}
                   autoComplete="off" autoFocus={isNew} className="h-11 text-base" placeholder="Ví dụ: Ngô Đình An" />
+              </Field>
+              <Field label="Tên khác" htmlFor="al" hint="Tên tự, tên húy, thụy hiệu hoặc tên thường gọi.">
+                <Input id="al" value={f.alias} onChange={(e) => set('alias', e.target.value)} />
               </Field>
               <Field label="Giới tính" htmlFor="g" required>
                 <Segmented id="g" label="Giới tính" value={f.gender} onChange={(v) => set('gender', v)}
                   options={[{ value: 'male', label: 'Nam' }, { value: 'female', label: 'Nữ' }]} />
               </Field>
+              <Field label="Chức danh, vai vế" htmlFor="tr" hint="Ví dụ: Cụ Tổ, Trưởng chi, Mệ Đích.">
+                <Input id="tr" value={f.title_role} onChange={(e) => set('title_role', e.target.value)} />
+              </Field>
               <Field label="Tình trạng" htmlFor="st">
                 <Segmented id="st" label="Tình trạng" value={f.is_deceased ? 'dead' : 'alive'} onChange={(v) => set('is_deceased', v === 'dead')}
                   options={[{ value: 'alive', label: 'Còn sống' }, { value: 'dead', label: 'Đã mất' }]} />
-              </Field>
-              <Field label="Quan hệ với dòng họ" htmlFor="bl"
-                hint={f.is_blood ? 'Con cháu mang huyết thống dòng họ. Nối với cha mẹ trong phả để xếp đúng đời.' : `${inlawLabel} đến từ họ khác: hiện cạnh ${f.gender === 'female' ? 'chồng' : 'vợ'} trên cây với nền xám nhạt, không nối với cha mẹ trong phả.`}>
-                <Select id="bl" value={f.is_blood ? 'blood' : 'inlaw'} onChange={(e) => set('is_blood', e.target.value === 'blood')}>
-                  <option value="blood">Người trong họ</option>
-                  <option value="inlaw">{inlawLabel}</option>
-                </Select>
               </Field>
               <Field label="Ngày sinh" htmlFor="bd" hint="Không rõ ngày thì gõ năm, hoặc chọn “Chỉ biết năm” trong lịch.">
                 <DateInput id="bd" value={f.birth_date} onChange={(v) => set('birth_date', v)} showLunar max={todayIso()} />
@@ -364,7 +362,7 @@ export function MemberForm() {
                 </Field>
               )}
               {f.is_deceased && (
-                <Field label="Ngày giỗ (âm lịch)" htmlFor="ld" error={errors.death_lunar} className="sm:col-span-2"
+                <Field label="Ngày giỗ (âm lịch)" htmlFor="ld" error={errors.death_lunar}
                   hint={lunarAuto ? 'Đã tự điền theo ngày mất: giỗ là ngày mất tính theo âm lịch. Sửa lại nếu gia đình cúng ngày khác.' : 'Giỗ là ngày mất tính theo âm lịch, lặp lại hằng năm và hiện trên lịch sự kiện.'}>
                   <LunarDayMonth id="ld" day={f.death_lunar_day} month={f.death_lunar_month}
                     onChange={(d, m) => { setLunarAuto(false); setF((x) => ({ ...x, death_lunar_day: d, death_lunar_month: m })); }} />
@@ -382,37 +380,24 @@ export function MemberForm() {
             </div>
           </Section>
 
-          {f.is_deceased && (
-            <Section title="Nơi an nghỉ" icon={<MapPin />} hint="Để con cháu tìm đến viếng. Hiện trong hồ sơ của người này trên trang xem.">
-              <div className="grid gap-4 lg:grid-cols-2 items-start">
-                <Field label="Chi tiết địa chỉ" htmlFor="bp" optional hint="Tên nghĩa trang, khu, hàng, số mộ, hoặc cách đi tới.">
-                  <Textarea id="bp" rows={3} value={f.burial_place} onChange={(e) => set('burial_place', e.target.value)} placeholder="Ví dụ: Nghĩa trang họ Ngô, xứ Đồng Cả, hàng 3 từ cổng vào" />
-                </Field>
-                <MapField id="bm" label="Vị trí trên Google Maps" value={f.burial_map} onChange={(v) => set('burial_map', v)} address={f.burial_place} previewTitle="Xem trước bản đồ nơi an nghỉ" />
-              </div>
-            </Section>
-          )}
-
           {/* Dâu, rể: cha mẹ ruột không thuộc gia phả này, chỉ ghi họ tên. Người trong họ: chọn cha mẹ là thành viên trong phả. */}
-          {inlawPlain ? (
-            <Section title="Cha mẹ ruột" hint={`Cha mẹ của ${inlawLabel.toLowerCase()} thuộc họ khác nên chỉ ghi họ tên để lưu thông tin. Không tạo thành viên mới và không hiện trên cây phả hệ.`}>
-              <div className="grid gap-4 sm:grid-cols-2">
-                <Field label="Họ tên cha" htmlFor="bf" optional>
-                  <Input id="bf" value={f.birth_father} onChange={(e) => set('birth_father', e.target.value)} maxLength={200} autoComplete="off" />
-                </Field>
-                <Field label="Họ tên mẹ" htmlFor="bmo" optional>
-                  <Input id="bmo" value={f.birth_mother} onChange={(e) => set('birth_mother', e.target.value)} maxLength={200} autoComplete="off" />
-                </Field>
-              </div>
-            </Section>
-          ) : (
-          <Section title="Cha mẹ" hint="Gõ tên để tìm. Chưa có trong phả thì chọn “Thêm mới” ở cuối danh sách. Đời được tính tự động.">
+          <Section title="Thông tin cha mẹ" hint={inlawPlain
+            ? `Cha mẹ của ${inlawLabel.toLowerCase()} thuộc họ khác nên chỉ ghi họ tên để lưu thông tin. Không tạo thành viên mới và không hiện trên cây phả hệ.`
+            : 'Gõ tên để tìm. Chưa có trong phả thì chọn “Thêm mới” ở cuối danh sách. Đời được tính tự động.'}>
             {!f.is_blood && (
               <p className="mb-4 rounded-lg bg-warning-soft px-3 py-2 text-sm text-warning">
                 {inlawLabel} này đang được nối với cha mẹ là thành viên trong phả. Nếu cha mẹ thuộc họ khác, hãy gỡ hai ô dưới đây; khi đó form sẽ chuyển sang ghi họ tên cha mẹ ruột.
               </p>
             )}
             <div className="grid gap-4 sm:grid-cols-2">
+              {inlawPlain ? (<>
+              <Field label="Họ tên cha" htmlFor="bf" optional>
+                <Input id="bf" value={f.birth_father} onChange={(e) => set('birth_father', e.target.value)} maxLength={200} autoComplete="off" />
+              </Field>
+              <Field label="Họ tên mẹ" htmlFor="bmo" optional>
+                <Input id="bmo" value={f.birth_mother} onChange={(e) => set('birth_mother', e.target.value)} maxLength={200} autoComplete="off" />
+              </Field>
+              </>) : (<>
               <Field label="Cha" htmlFor="fa">
                 <MemberPicker id="fa" members={members} value={f.father_id} onChange={(v) => set('father_id', v)}
                   filter={(m) => m.gender === 'male' && m.id !== self} createLabel="Thêm cha mới"
@@ -423,15 +408,17 @@ export function MemberForm() {
                   filter={(m) => m.gender === 'female' && m.id !== self} createLabel="Thêm mẹ mới"
                   onCreate={(name) => setQuick({ role: 'mother', name })} editHref={(i) => `/admin/members/${i}`} />
               </Field>
-              {f.is_blood && (
-                <Field label="Quan hệ với cha mẹ" htmlFor="ct">
-                  <Select id="ct" value={f.child_type} onChange={(e) => set('child_type', e.target.value)}>
-                    <option value="biological">Con ruột</option>
-                    <option value="adopted">Con nuôi</option>
-                    <option value="out_of_wedlock">Con ngoài giá thú</option>
-                  </Select>
-                </Field>
-              )}
+              </>)}
+              <Field label="Quan hệ với cha mẹ" htmlFor="ct"
+                hint={f.is_blood ? undefined : `${inlawLabel} đến từ họ khác: hiện cạnh ${f.gender === 'female' ? 'chồng' : 'vợ'} trên cây, không nối với cha mẹ trong phả.`}>
+                <Select id="ct" value={f.is_blood ? f.child_type : 'inlaw'}
+                  onChange={(e) => { const v = e.target.value; setF((x) => (v === 'inlaw' ? { ...x, is_blood: false } : { ...x, is_blood: true, child_type: v as typeof x.child_type })); }}>
+                  <option value="biological">Con ruột</option>
+                  <option value="adopted">Con nuôi</option>
+                  <option value="out_of_wedlock">Con ngoài giá thú</option>
+                  <option value="inlaw">{inlawLabel}</option>
+                </Select>
+              </Field>
               {f.is_blood && (
                 <Field label="Thứ tự trong anh chị em" htmlFor="bo" hint="Dùng để xếp anh em và tính vai trên dưới khi tra xưng hô.">
                   <Select id="bo" value={f.birth_order} onChange={(e) => set('birth_order', e.target.value)}>
@@ -447,27 +434,9 @@ export function MemberForm() {
               )}
             </div>
           </Section>
-          )}
 
-          <Section title="Tiểu sử" hint="Công trạng, học vị, chức tước, giai thoại... Có thể chèn ảnh và liên kết.">
-            <Suspense fallback={<div className="h-60 rounded-lg border border-line-strong bg-surface animate-pulse" />}>
-              <RichEditor id="bio" value={f.bio} onChange={(v) => set('bio', v)} placeholder="Viết vài dòng về cuộc đời của người này..." />
-            </Suspense>
-          </Section>
-
-          {/* ===== Phụ ===== */}
-          <details open={hasExtra} className="group rounded-xl border border-line bg-surface">
-            <summary className="flex items-center justify-between gap-3 px-4 sm:px-5 min-h-14 cursor-pointer list-none">
-              <span>
-                <span className="block font-semibold text-ink">Thông tin bổ sung</span>
-                <span className="block text-sm text-ink-3">Tên khác, chi, địa chỉ, nghề nghiệp</span>
-              </span>
-              <svg viewBox="0 0 20 20" className="size-5 text-ink-2 transition-transform group-open:rotate-180" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M5 8l5 5 5-5" /></svg>
-            </summary>
-            <div className="px-4 sm:px-5 pb-5 grid gap-4 sm:grid-cols-2 border-t border-line pt-4">
-              <Field label="Tên khác" htmlFor="al" hint="Tên tự, tên húy, thụy hiệu hoặc tên thường gọi.">
-                <Input id="al" value={f.alias} onChange={(e) => set('alias', e.target.value)} />
-              </Field>
+          <Section title="Thông tin bổ sung">
+            <div className="grid gap-4">
               {/* Chi và loại con chỉ có nghĩa với người trong họ: dâu, rể theo chi của vợ hoặc chồng */}
               {f.is_blood && (
                 <Field label="Chi / nhánh" htmlFor="br" hint={branches.length ? 'Chọn chi đã có hoặc gõ tên mới.' : undefined}>
@@ -475,9 +444,7 @@ export function MemberForm() {
                   <datalist id="branch-list">{branches.map((b) => <option key={b} value={b} />)}</datalist>
                 </Field>
               )}
-              <Field label="Chức danh, vai vế" htmlFor="tr" hint="Ví dụ: Cụ Tổ, Trưởng chi, Mệ Đích.">
-                <Input id="tr" value={f.title_role} onChange={(e) => set('title_role', e.target.value)} />
-              </Field>
+              <Field label="Nghề nghiệp" htmlFor="oc"><Input id="oc" value={f.occupation} onChange={(e) => set('occupation', e.target.value)} /></Field>
               {/* Dâu, rể đến từ họ khác nên ghi thêm quê quán. Người trong họ chung gốc quê, chỉ cần nơi đang ở. */}
               {!f.is_blood && (
                 <Field label="Quê quán" htmlFor="op" hint="Quê gốc bên nhà đẻ của con dâu, con rể.">
@@ -487,13 +454,30 @@ export function MemberForm() {
               <Field label="Địa chỉ thường trú" htmlFor="ht" hint="Nơi đang sinh sống hiện nay.">
                 <Input id="ht" value={f.hometown} onChange={(e) => set('hometown', e.target.value)} />
               </Field>
-              <Field label="Nghề nghiệp" htmlFor="oc"><Input id="oc" value={f.occupation} onChange={(e) => set('occupation', e.target.value)} /></Field>
-              <div className="sm:col-span-2 pt-1">
+              <div className="pt-1">
                 <Switch label="Ẩn trên website" checked={f.is_hidden} onChange={(v) => set('is_hidden', v)}
                   description="Con cháu xem trang sẽ không thấy người này trên phả đồ, danh sách và lịch giỗ. Người quản trị vẫn thấy, viền nét đứt." />
               </div>
             </div>
-          </details>
+          </Section>
+
+          {f.is_deceased && (
+            <Section title="Nơi an nghỉ" icon={<MapPin />} hint="Để con cháu tìm đến viếng. Hiện trong hồ sơ của người này trên trang xem.">
+              <div className="grid gap-4 lg:grid-cols-2 items-start">
+                <Field label="Chi tiết địa chỉ" htmlFor="bp" optional hint="Tên nghĩa trang, khu, hàng, số mộ, hoặc cách đi tới.">
+                  <Textarea id="bp" rows={3} value={f.burial_place} onChange={(e) => set('burial_place', e.target.value)} placeholder="Ví dụ: Nghĩa trang họ Ngô, xứ Đồng Cả, hàng 3 từ cổng vào" />
+                </Field>
+                <MapField id="bm" label="Vị trí trên Google Maps" value={f.burial_map} onChange={(v) => set('burial_map', v)} address={f.burial_place} previewTitle="Xem trước bản đồ nơi an nghỉ" />
+              </div>
+            </Section>
+          )}
+
+          <Section title="Tiểu sử" hint="Công trạng, học vị, chức tước, giai thoại... Có thể chèn ảnh và liên kết.">
+            <Suspense fallback={<div className="h-60 rounded-lg border border-line-strong bg-surface animate-pulse" />}>
+              <RichEditor id="bio" value={f.bio} onChange={(v) => set('bio', v)} placeholder="Viết vài dòng về cuộc đời của người này..." />
+            </Suspense>
+          </Section>
+
         </div>
 
         <div className="space-y-4 sm:space-y-6 lg:sticky lg:top-6 self-start min-w-0">
