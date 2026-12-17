@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
+import { Network } from 'lucide-react';
 import { api, useApi } from '../lib/api.ts';
 import type { Marriage, MemberBrief } from '../lib/types.ts';
 import { lifespan } from '../lib/format.ts';
@@ -175,7 +176,10 @@ function TreeView({ data, locked, onLock }: { data: TreeData; locked: boolean; o
             <Checkbox label="Nối con theo cặp vợ chồng" checked={opt.coupleLines} onChange={(v) => setOpt((o) => ({ ...o, coupleLines: v }))} />
             <div className="w-full md:w-auto md:ml-auto flex gap-2 pt-2 md:pt-0">
               <Segmented label="Kiểu xem cây" value={dir} onChange={setDir}
-                options={[{ value: 'down', label: 'Dọc' }, { value: 'right', label: 'Ngang' }]} />
+                options={[
+                  { value: 'down', label: <span title="Xem dọc: mỗi đời một hàng"><Network aria-hidden className="size-[18px]" /><span className="sr-only">Xem dọc</span></span> },
+                  { value: 'right', label: <span title="Xem ngang: mỗi đời một cột"><Network aria-hidden className="size-[18px] -rotate-90" /><span className="sr-only">Xem ngang</span></span> },
+                ]} />
               <ExportMenu onPng={async () => { const b = await ref.current?.exportPng(); if (b) download(b, 'pha-do.png'); }}
                 onSvg={() => { const s = ref.current?.exportSvg(); if (s) download(new Blob([s], { type: 'image/svg+xml' }), 'pha-do.svg'); }} />
             </div>
@@ -193,9 +197,9 @@ function TreeView({ data, locked, onLock }: { data: TreeData; locked: boolean; o
                 c.has(id) ? c.delete(id) : c.add(id);
                 return { ...o, collapsed: c };
               })} />
-            <TreeControls onZoom={(k) => ref.current?.zoomBy(k)} onFit={() => ref.current?.fit()} fs={fs} />
+            <TreeControls onZoom={(k) => ref.current?.zoomBy(k)} onFit={() => ref.current?.fit()} fs={fs} dir={dir} />
             {opt.rootId && (
-              <div className="absolute left-[7.5rem] right-3 sm:right-auto top-3 flex items-center gap-2 rounded-lg bg-surface border border-line pl-3 pr-1 min-h-10 text-sm no-print">
+              <div className={cx('absolute right-3 sm:right-auto flex items-center gap-2 rounded-lg bg-surface border border-line pl-3 pr-1 min-h-10 text-sm no-print', dir === 'right' ? 'left-[4.25rem] top-[2.875rem]' : 'left-[7.5rem] top-3')}>
                 <span className="flex-1 min-w-0 truncate">Hậu duệ của <b>{model.byId.get(opt.rootId)?.full_name}</b></span>
                 <Button size="sm" variant="ghost" onClick={() => setOpt((o) => ({ ...o, rootId: null }))}>Về gốc</Button>
               </div>
