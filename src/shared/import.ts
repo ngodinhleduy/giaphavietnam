@@ -23,7 +23,9 @@ export const IMPORT_FIELDS = [
   { key: 'is_deceased', label: 'Đã mất', aliases: ['da mat', 'isdied'] },
   { key: 'is_blood', label: 'Huyết thống', aliases: ['huyet thong', 'trong ho', 'isfamily'] },
   { key: 'branch', label: 'Chi', aliases: ['chi', 'nhanh', 'chi nhanh'] },
-  { key: 'hometown', label: 'Địa chỉ', aliases: ['dia chi', 'que quan', 'que'] },
+  // Quê quán chỉ dùng cho dâu, rể. File cũ không có cột Địa chỉ thường trú thì cột Quê quán của người trong họ được hiểu là địa chỉ (xem buildPlan).
+  { key: 'origin_place', label: 'Quê quán', aliases: ['que quan', 'que', 'nguyen quan'] },
+  { key: 'hometown', label: 'Địa chỉ thường trú', aliases: ['dia chi thuong tru', 'dia chi', 'thuong tru', 'noi o'] },
   { key: 'burial_place', label: 'Nơi an táng', aliases: ['noi an tang', 'mo phan', 'an tang'] },
   { key: 'occupation', label: 'Nghề nghiệp', aliases: ['nghe nghiep', 'nghe'] },
   { key: 'title_role', label: 'Chức danh, vai vế', aliases: ['chuc danh vai ve', 'chuc danh', 'vai ve', 'titlerole', 'chuc vu'] },
@@ -143,7 +145,7 @@ type ImportItem = {
   father_ref: string | null; mother_ref: string | null;
   alias: string | null; birth_order: number | null; birth_date: string | null; death_date: string | null;
   death_lunar_day: number | null; death_lunar_month: number | null; is_deceased: 0 | 1; is_blood: 0 | 1;
-  branch: string | null; hometown: string | null; burial_place: string | null; occupation: string | null;
+  branch: string | null; origin_place: string | null; hometown: string | null; burial_place: string | null; occupation: string | null;
   title_role: string | null; child_type: string; is_hidden: 0 | 1; bio: string | null;
 };
 export type Note = { line: number; name: string; text: string };
@@ -207,7 +209,7 @@ export function buildPlan(rows: Cell[][], map: Mapping, existing: Existing[], op
       death_lunar_day: lunar?.day ?? null, death_lunar_month: lunar?.month ?? null,
       is_deceased: dead ?? !!(death || lunar) ? 1 : 0,
       is_blood: 1, blood_given: parseBlood(cell(r, 'is_blood')),
-      branch: str(r, 'branch'), hometown: str(r, 'hometown'), burial_place: str(r, 'burial_place'),
+      branch: str(r, 'branch'), origin_place: str(r, 'origin_place'), hometown: str(r, 'hometown'), burial_place: str(r, 'burial_place'),
       occupation: str(r, 'occupation'), title_role: str(r, 'title_role'), child_type: parseChildType(cell(r, 'child_type')),
       is_hidden: bool(cell(r, 'is_hidden')) ? 1 : 0, bio: str(r, 'bio'),
     });
@@ -401,6 +403,8 @@ export function buildPlan(rows: Cell[][], map: Mapping, existing: Existing[], op
     done.add(x.ref);
     for (const p of [fRef.get(x.ref), mRef.get(x.ref)]) if (p && byRef.has(p)) put(byRef.get(p)!);
     const { father_name: _f, mother_name: _m, spouse_refs: _s, spouse_names: _n, blood_given: _b, gen_given: _g, gender_raw: _r, ...item } = x;
+    // Người trong họ không ghi quê quán riêng. File cũ chỉ có cột Quê quán thì giá trị đó chính là địa chỉ của họ.
+    if (item.is_blood && item.origin_place) { item.hometown = item.hometown ?? item.origin_place; item.origin_place = null; }
     items.push({ ...item, father_ref: fRef.get(x.ref) ?? null, mother_ref: mRef.get(x.ref) ?? null });
   };
   [...list].sort((a, b) => a.generation - b.generation || a.line - b.line).forEach(put);
@@ -416,7 +420,7 @@ export function buildPlan(rows: Cell[][], map: Mapping, existing: Existing[], op
 /** Các cột của file mẫu và file xuất. Nhập lại file xuất sẽ cho đúng cây ban đầu. */
 export const EXPORT_COLUMNS = [
   'Mã', 'Họ tên', 'Tên khác', 'Giới tính', 'Đời', 'Mã cha', 'Mã mẹ', 'Mã vợ/chồng', 'Con thứ', 'Ngày sinh', 'Ngày mất',
-  'Ngày giỗ (âm lịch)', 'Đã mất', 'Huyết thống', 'Chi', 'Địa chỉ', 'Nơi an táng', 'Nghề nghiệp', 'Chức danh', 'Loại con', 'Ẩn trên website',
+  'Ngày giỗ (âm lịch)', 'Đã mất', 'Huyết thống', 'Chi', 'Quê quán', 'Địa chỉ thường trú', 'Nơi an táng', 'Nghề nghiệp', 'Chức danh', 'Loại con', 'Ẩn trên website',
 ] as const;
 
 export function exportRows(members: any[], marriages: { husband_id: number; wife_id: number; order_no: number }[]): (string | number)[][] {
@@ -429,7 +433,7 @@ export function exportRows(members: any[], marriages: { husband_id: number; wife
     m.id, m.full_name, m.alias ?? '', m.gender === 'male' ? 'Nam' : 'Nữ', m.generation ?? '', m.father_id ?? '', m.mother_id ?? '',
     (sp.get(m.id) ?? []).join('; '), m.birth_order ?? '', dmy(m.birth_date), dmy(m.death_date),
     m.death_lunar_day ? `${m.death_lunar_day}/${m.death_lunar_month}` : '', m.is_deceased ? 'Có' : '', m.is_blood ? 'Có' : 'Dâu/rể',
-    m.branch ?? '', m.hometown ?? '', m.burial_place ?? '', m.occupation ?? '', m.title_role ?? '',
+    m.branch ?? '', m.origin_place ?? '', m.hometown ?? '', m.burial_place ?? '', m.occupation ?? '', m.title_role ?? '',
     m.child_type === 'adopted' ? 'Con nuôi' : m.child_type === 'out_of_wedlock' ? 'Con ngoài giá thú' : '', m.is_hidden ? 'Có' : '',
   ]);
 }

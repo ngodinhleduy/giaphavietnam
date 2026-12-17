@@ -35,7 +35,10 @@ export interface MemberDetail extends MemberBrief {
   burial_place: string | null;
   /** Vị trí Google Maps của nơi an nghỉ */
   burial_map?: string | null;
+  /** Địa chỉ thường trú (tên cột giữ từ bản cũ) */
   hometown: string | null;
+  /** Quê quán, chỉ có ở dâu và rể */
+  origin_place?: string | null;
   occupation: string | null;
   bio: string | null;
   father: MemberBrief | null;

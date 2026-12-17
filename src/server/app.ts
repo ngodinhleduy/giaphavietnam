@@ -37,7 +37,7 @@ const FILE_SETTINGS = ['logo_file_id', 'banner_file_id', 'intro_image_file_id', 
 const MEMBER_FIELDS = [
   'full_name', 'alias', 'gender', 'generation', 'father_id', 'mother_id', 'birth_order', 'is_blood',
   'is_deceased', 'birth_date', 'death_date', 'death_lunar_day', 'death_lunar_month', 'burial_place',
-  'hometown', 'occupation', 'branch', 'bio', 'photo_file_id', 'is_hidden', 'title_role', 'child_type', 'burial_map', 'photo_original_file_id',
+  'hometown', 'occupation', 'branch', 'bio', 'photo_file_id', 'is_hidden', 'title_role', 'child_type', 'burial_map', 'photo_original_file_id', 'origin_place',
 ] as const;
 const CHILD_TYPES = ['biological', 'adopted', 'out_of_wedlock'];
 // Chuẩn hóa ba trường mới để không ghi NULL vào cột NOT NULL
@@ -47,6 +47,8 @@ const normMember = (b: any) => ({
   child_type: CHILD_TYPES.includes(b.child_type) ? b.child_type : 'biological',
   title_role: String(b.title_role ?? '').trim() || null,
   burial_map: cleanMapInput(b.burial_map) || null,
+  // Quê quán chỉ ghi cho dâu, rể. Người trong họ chung một gốc quê nên chỉ có địa chỉ thường trú (cột hometown).
+  origin_place: Number(b.is_blood) === 0 || b.is_blood === false ? String(b.origin_place ?? '').trim().slice(0, 200) || null : null,
   // Ảnh gốc chỉ có nghĩa khi còn ảnh chân dung
   photo_original_file_id: Number(b.photo_file_id) > 0 && Number(b.photo_original_file_id) > 0 ? Number(b.photo_original_file_id) : null,
 });
@@ -446,12 +448,12 @@ export function createApp(resolveDeps: (c: C) => Deps | Promise<Deps>) {
     const rows = (await db(c).all<any>(
       `SELECT m.id, m.generation, m.full_name, m.alias, m.gender, f.full_name AS father, mo.full_name AS mother,
               m.birth_order, m.birth_date, m.death_date, m.death_lunar_day, m.death_lunar_month, m.is_deceased,
-              m.is_blood, m.branch, m.hometown, m.burial_place
+              m.is_blood, m.branch, m.origin_place, m.hometown, m.burial_place
        FROM members m LEFT JOIN members f ON f.id = m.father_id LEFT JOIN members mo ON mo.id = m.mother_id
        ${admin ? '' : 'WHERE m.is_hidden = 0'} ORDER BY m.generation, m.id`,
     )).map((r) => (mask ? maskLiving(r) : r));
     const head = ['ID', 'Đời', 'Họ tên', 'Tên khác', 'Giới tính', 'Cha', 'Mẹ', 'Thứ', 'Ngày sinh', 'Ngày mất',
-      'Giỗ (âm)', 'Đã mất', 'Huyết thống', 'Chi', 'Địa chỉ', 'Nơi an táng'];
+      'Giỗ (âm)', 'Đã mất', 'Huyết thống', 'Chi', 'Quê quán', 'Địa chỉ thường trú', 'Nơi an táng'];
     const esc = (v: unknown) => {
       const s = v == null ? '' : String(v);
       return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
@@ -459,7 +461,7 @@ export function createApp(resolveDeps: (c: C) => Deps | Promise<Deps>) {
     const lines = rows.map((r) =>
       [r.id, r.generation, r.full_name, r.alias, r.gender === 'male' ? 'Nam' : 'Nữ', r.father, r.mother, r.birth_order,
         r.birth_date, r.death_date, r.death_lunar_day ? `${r.death_lunar_day}/${r.death_lunar_month}` : '',
-        r.is_deceased ? 'Có' : '', r.is_blood ? 'Có' : 'Dâu/rể', r.branch, r.hometown, r.burial_place].map(esc).join(','),
+        r.is_deceased ? 'Có' : '', r.is_blood ? 'Có' : 'Dâu/rể', r.branch, r.origin_place, r.hometown, r.burial_place].map(esc).join(','),
     );
     return new Response('﻿' + [head.join(','), ...lines].join('\r\n'), {
       headers: { 'content-type': 'text/csv; charset=utf-8', 'content-disposition': 'attachment; filename="gia-pha.csv"' },

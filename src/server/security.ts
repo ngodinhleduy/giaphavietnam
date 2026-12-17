@@ -93,12 +93,13 @@ export const FILE_HEADERS = {
 };
 
 // ---------- Thông tin người còn sống ----------
-/** Với người xem không phải quản lý: người còn sống chỉ lộ năm sinh, không lộ ngày sinh đầy đủ, quê quán, nghề nghiệp. */
+/** Với người xem không phải quản lý: người còn sống chỉ lộ năm sinh, không lộ ngày sinh đầy đủ, quê quán, địa chỉ thường trú, nghề nghiệp. */
 export function maskLiving<T extends Record<string, any>>(m: T): T {
   if (!m || m.is_deceased) return m;
   const out: Record<string, any> = { ...m };
   if (typeof out.birth_date === 'string' && out.birth_date.length > 4) out.birth_date = out.birth_date.slice(0, 4);
   if ('hometown' in out) out.hometown = null;
+  if ('origin_place' in out) out.origin_place = null;
   if ('occupation' in out) out.occupation = null;
   return out as T;
 }

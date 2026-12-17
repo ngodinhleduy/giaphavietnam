@@ -34,7 +34,8 @@ export function MemberPage() {
     ['Ngày sinh', formatDate(m.birth_date), lunarNote(m.birth_date)],
     ['Ngày mất', m.is_deceased ? formatDate(m.death_date) || 'Không rõ' : null, lunarNote(m.death_date)],
     ['Ngày giỗ', m.death_lunar_day ? `${m.death_lunar_day}/${m.death_lunar_month} âm lịch` : null, m.death_lunar_day ? 'Hằng năm' : undefined],
-    ['Địa chỉ', m.hometown],
+    ['Quê quán', m.is_blood ? null : m.origin_place],
+    ['Địa chỉ thường trú', m.hometown],
     ['Nghề nghiệp', m.occupation],
   ];
   const hasBurial = !!m.is_deceased && !!(m.burial_place || m.burial_map);

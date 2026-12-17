@@ -150,13 +150,13 @@ export function MembersAdmin() {
 type Form = {
   full_name: string; alias: string; gender: 'male' | 'female'; father_id: number | null; mother_id: number | null;
   birth_order: string; is_blood: boolean; is_deceased: boolean; birth_date: string; death_date: string;
-  death_lunar_day: string; death_lunar_month: string; branch: string; hometown: string; occupation: string;
+  death_lunar_day: string; death_lunar_month: string; branch: string; hometown: string; origin_place: string; occupation: string;
   burial_place: string; burial_map: string; bio: string; photo_file_id: number | null; photo_original_file_id: number | null; generation: string;
   is_hidden: boolean; title_role: string; child_type: string;
 };
 const EMPTY: Form = {
   full_name: '', alias: '', gender: 'male', father_id: null, mother_id: null, birth_order: '', is_blood: true,
-  is_deceased: false, birth_date: '', death_date: '', death_lunar_day: '', death_lunar_month: '', branch: '', hometown: '',
+  is_deceased: false, birth_date: '', death_date: '', death_lunar_day: '', death_lunar_month: '', branch: '', hometown: '', origin_place: '',
   occupation: '', burial_place: '', burial_map: '', bio: '', photo_file_id: null, photo_original_file_id: null, generation: '',
   is_hidden: false, title_role: '', child_type: 'biological',
 };
@@ -206,7 +206,7 @@ export function MemberForm() {
         full_name: d.full_name, alias: s(d.alias), gender: d.gender, father_id: d.father_id, mother_id: d.mother_id,
         birth_order: s(d.birth_order), is_blood: !!d.is_blood, is_deceased: !!d.is_deceased, birth_date: s(d.birth_date),
         death_date: s(d.death_date), death_lunar_day: s(d.death_lunar_day), death_lunar_month: s(d.death_lunar_month),
-        branch: s(d.branch), hometown: s(d.hometown), occupation: s(d.occupation), burial_place: s(d.burial_place), burial_map: s(d.burial_map),
+        branch: s(d.branch), hometown: s(d.hometown), origin_place: s(d.origin_place), occupation: s(d.occupation), burial_place: s(d.burial_place), burial_map: s(d.burial_map),
         bio: s(d.bio), photo_file_id: d.photo_file_id, photo_original_file_id: d.photo_original_file_id ?? null, generation: s(d.generation),
         is_hidden: !!d.is_hidden, title_role: s(d.title_role), child_type: d.child_type || 'biological',
       };
@@ -228,7 +228,7 @@ export function MemberForm() {
   const self = isNew ? null : Number(id);
   const branches = useMemo(() => [...new Set(members.map((m) => m.branch).filter(Boolean))] as string[], [members]);
   const father = members.find((m) => m.id === f.father_id);
-  const hasExtra = !!(f.alias || f.branch || f.hometown || f.occupation || !f.is_blood || f.is_hidden || f.title_role || f.child_type !== 'biological');
+  const hasExtra = !!(f.alias || f.branch || f.hometown || f.origin_place || f.occupation || !f.is_blood || f.is_hidden || f.title_role || f.child_type !== 'biological');
 
   // Ngày âm ứng với ngày mất (khi ngày mất có đủ ngày tháng năm), để nhắc nếu ngày giỗ đang chọn khác đi
   const deathLunar = (() => {
@@ -420,7 +420,7 @@ export function MemberForm() {
             <summary className="flex items-center justify-between gap-3 px-4 sm:px-5 min-h-14 cursor-pointer list-none">
               <span>
                 <span className="block font-semibold text-ink">Thông tin bổ sung</span>
-                <span className="block text-sm text-ink-3">Tên khác, chi, quê quán, nghề nghiệp</span>
+                <span className="block text-sm text-ink-3">Tên khác, chi, địa chỉ, nghề nghiệp</span>
               </span>
               <svg viewBox="0 0 20 20" className="size-5 text-ink-2 transition-transform group-open:rotate-180" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M5 8l5 5 5-5" /></svg>
             </summary>
@@ -442,7 +442,15 @@ export function MemberForm() {
                   <option value="out_of_wedlock">Con ngoài giá thú</option>
                 </Select>
               </Field>
-              <Field label="Địa chỉ" htmlFor="ht"><Input id="ht" value={f.hometown} onChange={(e) => set('hometown', e.target.value)} /></Field>
+              {/* Dâu, rể đến từ họ khác nên ghi thêm quê quán. Người trong họ chung gốc quê, chỉ cần nơi đang ở. */}
+              {!f.is_blood && (
+                <Field label="Quê quán" htmlFor="op" hint="Quê gốc bên nhà đẻ của con dâu, con rể.">
+                  <Input id="op" value={f.origin_place} onChange={(e) => set('origin_place', e.target.value)} />
+                </Field>
+              )}
+              <Field label="Địa chỉ thường trú" htmlFor="ht" hint="Nơi đang sinh sống hiện nay.">
+                <Input id="ht" value={f.hometown} onChange={(e) => set('hometown', e.target.value)} />
+              </Field>
               <Field label="Nghề nghiệp" htmlFor="oc"><Input id="oc" value={f.occupation} onChange={(e) => set('occupation', e.target.value)} /></Field>
               <div className="sm:col-span-2 pt-1">
                 <Switch label="Mang huyết thống dòng họ" checked={f.is_blood} onChange={(v) => set('is_blood', v)}
