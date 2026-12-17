@@ -343,15 +343,19 @@ export function MemberForm() {
                 <Input id="al" value={f.alias} onChange={(e) => set('alias', e.target.value)} />
               </Field>
               <Field label="Giới tính" htmlFor="g" required>
-                <Segmented id="g" label="Giới tính" value={f.gender} onChange={(v) => set('gender', v)}
-                  options={[{ value: 'male', label: 'Nam' }, { value: 'female', label: 'Nữ' }]} />
+                <Select id="g" value={f.gender} onChange={(e) => set('gender', e.target.value as typeof f.gender)}>
+                  <option value="male">Nam</option>
+                  <option value="female">Nữ</option>
+                </Select>
               </Field>
               <Field label="Chức danh, vai vế" htmlFor="tr" hint="Ví dụ: Cụ Tổ, Trưởng chi, Mệ Đích.">
                 <Input id="tr" value={f.title_role} onChange={(e) => set('title_role', e.target.value)} />
               </Field>
               <Field label="Tình trạng" htmlFor="st">
-                <Segmented id="st" label="Tình trạng" value={f.is_deceased ? 'dead' : 'alive'} onChange={(v) => set('is_deceased', v === 'dead')}
-                  options={[{ value: 'alive', label: 'Còn sống' }, { value: 'dead', label: 'Đã mất' }]} />
+                <Select id="st" value={f.is_deceased ? 'dead' : 'alive'} onChange={(e) => set('is_deceased', e.target.value === 'dead')}>
+                  <option value="alive">Còn sống</option>
+                  <option value="dead">Đã mất</option>
+                </Select>
               </Field>
               <Field label="Ngày sinh" htmlFor="bd" hint="Không rõ ngày thì gõ năm, hoặc chọn “Chỉ biết năm” trong lịch.">
                 <DateInput id="bd" value={f.birth_date} onChange={(v) => set('birth_date', v)} showLunar max={todayIso()} />
