@@ -252,7 +252,7 @@ function roleLine(n: Node, hasParent: boolean): string {
   const role = n.spouse ? (m.gender === 'female' ? 'Vợ' : 'Chồng')
     : m.child_type === 'adopted' ? 'Con nuôi'
     : m.child_type === 'out_of_wedlock' ? 'Ngoài giá thú'
-    : hasParent ? 'Con ruột'
+    : hasParent ? (m.birth_order === 1 ? 'Con trưởng' : m.birth_order ? `Con thứ ${m.birth_order}` : 'Con ruột')
     : n.gen === 1 ? 'Thủy tổ' : '';
   return [n.gen ? `Đời ${n.gen}` : '', role].filter(Boolean).join(' · ');
 }
